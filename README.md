@@ -8,6 +8,13 @@ QR menyu + ofitsiant + oshxona + egasi paneli. Hamma telefonlar bitta serverga u
 - **Oshpaz** (`/oshxona`, o'z logini va paroli bilan): faqat o'z bo'limi taomlarini ko'radi (masalan, mangalchi faqat shashliklarni), narx va pul ko'rinmaydi. "Boshlash" → "Tayyor". 10 va 20 daqiqadan oshgan buyurtma rangi o'zgaradi.
 - **Egasi** (`/admin`): kunlik/haftalik/oylik tushum, cheklar, o'rtacha chek, to'lov turlari, ofitsiantlar savdosi va xizmat haqi, eng ko'p sotilgan taomlar, soatlar bo'yicha grafik, bekor qilingan taomlar, CSV (Excel) yuklab olish; menyu, narx, "tugadi" tugmasi, rasm; stollar va QR kodlarni chop etish; ishchilar; xizmat haqi foizi, chegirma chegarasi, Telegram xabarlari.
 
+## Ko'rinish
+- **Mehmon menyusi:** tepada katta fon rasmi, logotip, ochiq/yopiq holati, Wi‑Fi (bosilsa nusxalanadi), telefon, stol raqami. Bo'limlar rasmli tugmalar bilan, "Eng mashhurlari" qatori, har taom rasmli kartochkada. Taom bosilsa katta rasm va tavsif bilan ochiladi. O'zbek va rus tili.
+- **Kun / tun rejimi:** butun saytda (mehmon, ofitsiant, oshxona, egasi). 🌙 tugmasi bilan almashtiriladi, boshlang'ich holatni egasi tanlaydi (telefonga qarab, kun yoki tun).
+- **Egasi o'zi o'zgartiradi (Ko'rinish va sozlamalar):** logotip, fon rasmi (tayyorlardan yoki o'zi yuklaydi), asosiy rang (6 xil), nomi, tavsifi, telefon, manzil, ish vaqti, Wi‑Fi, xizmat haqi.
+- **Menyu:** taomlar rasmli kartochkalarda; narxni shu yerning o'zida o'zgartirish; rasmni telefondan yuklash yoki tayyor rasmlardan tanlash (yuklangan rasm o'zi kichraytiriladi).
+- Namunaviy taom rasmlari Unsplash'dan (LITSENZIYALAR.md). Haqiqiy taom rasmlari bilan almashtirish tavsiya etiladi.
+
 ## Ishchilar va nazorat (Egasi paneli)
 - **Ishchilar:** yangi ishchi qo'shish (ism, vazifa, oshpaz uchun bo'lim, telefon, login, parol). Saqlangach login va parol bitta oynada chiqadi, ishchiga berasiz. Parolni almashtirish, vaqtincha o'chirish, ishdan bo'shatish (eski cheklarda ismi qoladi). Parol yoki vazifa o'zgarsa, ishchi tizimdan chiqarib yuboriladi.
 - **Ishchilar nazorati:** kim hozir tizimda (yashil nuqta), har bir ofitsiantning hozirgi stollari va summasi, har bir oshpaz hozir nima tayyorlayapti. Tanlangan kun/hafta/oy bo'yicha: ofitsiantlar reytingi (cheklar, savdo, o'rtacha chek, mehmonlar, stollar, keltirgan taomlar, bekor qilganlari), oshpazlar (nechta taom, o'rtacha tayyorlash vaqti), qaysi stolga qaysi ofitsiant necha marta borgani, to'liq faoliyat jurnali (kim qachon kirdi, nima qo'shdi, nima bekor qildi, kimga chegirma qildi, narxni kim o'zgartirdi).

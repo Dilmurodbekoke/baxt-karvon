@@ -29,7 +29,9 @@ DEFAULT_SETTINGS = {
     "name": "Baxt Karvon", "about_uz": "Shashlik, milliy taomlar va issiq choy", "about_ru": "Шашлык, национальная кухня и горячий чай",
     "phone": "+998 90 000 00 00", "address": "Toshkent", "open_from": "10:00", "open_to": "23:30",
     "service": 10, "max_discount": 10, "wifi": "", "tg_token": "", "tg_chat": "", "guest_order": True,
+    "logo": "", "cover": "https://images.unsplash.com/photo-1621790404813-df280c2de418", "accent": "#c2502e", "theme": "auto",
 }
+ACCENTS = ("#c2502e", "#b8860b", "#2e7d5b", "#2f6db5", "#8e3b8e", "#1f1f1f")
 CATS = [  # (uz, ru, stansiya, belgi)
     ("Shashliklar", "Шашлыки", "mangal", "six"), ("Milliy taomlar", "Национальные блюда", "oshxona", "qozon"),
     ("Salatlar", "Салаты", "oshxona", "salat"), ("Non va somsa", "Хлеб и самса", "oshxona", "non"),
@@ -61,6 +63,9 @@ PRODUCTS = [  # (bo'lim, uz, ru, tavsif uz, tavsif ru, narx, birlik, belgilar)
     (5, "Medovik", "Медовик", "Bir bo'lak", "Один кусок", 25000, "dona", ""),
     (5, "Muzqaymoq", "Мороженое", "3 shar", "3 шарика", 18000, "porsiya", ""),
     (5, "Meva tarelkasi", "Фруктовая тарелка", "Mavsumiy mevalar", "Сезонные фрукты", 45000, "porsiya", "")]
+PHOTOS = {  "Mol go'shti shashlik": "photo-1603360946369-dc9bb6258143",  "Qo'y go'shti shashlik": "photo-1747253255646-3bffa4565a7a",  "Lyulya kabob": "photo-1594266063697-304befca9629",  "Jigar shashlik": "photo-1520252729650-ddced2015543",  "Tovuq qanoti": "photo-1727280376746-b89107a5b0df",  "Mangal sabzavotlari": "photo-1555939594-58d7cb561ad1",  "Osh": "photo-1793648127020-cd123f31f757",  "Qozon kabob": "photo-1797869385535-f44ff4c2f243",  "Lag'mon": "photo-1731460202531-bf8389d565f7",  "Sho'rva": "photo-1702096393822-4da65b6a65c1",  "Manti": "photo-1563245372-f21724e3856d",  "Achchiq-chuchuk": "photo-1592417817098-8fd3d9eb14a5",  "Baxt Karvon salati": "photo-1546793665-c74683f339c1",  "Sezar": "photo-1550304943-4f24f54ddde9",  "Tandir non": "photo-1640625314547-aee9a7696589",  "Patir": "photo-1743414256055-05993b349771",  "Tandir somsa": "photo-1601050690597-df0568f70950",  "Ko'k choy": "photo-1564890369478-c89ca6d9cde9",  "Qora choy": "photo-1543668722-97d99b5825c5",  "Limonad 1 l": "photo-1621263764928-df1444c5e859",  "Kompot 1 l": "photo-1598215439218-f79b46925d3d",  "Coca-Cola 1 l": "photo-1622708862830-a026e3ef60bd",  "Mineral suv": "photo-1523362628745-0c100150b504",  "Medovik": "photo-1624000961428-eeece184988b",  "Muzqaymoq": "photo-1570197788417-0e82375c9371",  "Meva tarelkasi": "photo-1523033904333-243d0283acae" }  # Unsplash litsenziyasi: bepul, tijoratda ham ishlatsa bo'ladi. Haqiqiy taom rasmlari bilan almashtiring.
+PHOTO_BASE = "https://images.unsplash.com/"
+COVERS = ["photo-1621790404813-df280c2de418", "photo-1414235077428-338989a2e8c0", "photo-1555939594-58d7cb561ad1", "photo-1793648127020-cd123f31f757"]
 STAFF = [  # (ism, vazifa, login, parol, stansiyalar)
     ("Egasi", "admin", "egasi", "1234", ""), ("Jasur", "waiter", "jasur", "1111", ""), ("Dilshod", "waiter", "dilshod", "2222", ""),
     ("Oshpaz", "kitchen", "oshpaz", "3333", "oshxona,bar"), ("Mangalchi", "kitchen", "mangalchi", "4444", "mangal")]
@@ -152,13 +157,21 @@ class DB:
             for i, (uz, ru, st, ic) in enumerate(CATS):
                 c.execute("INSERT INTO cats(id,uz,ru,station,icon,sort) VALUES(?,?,?,?,?,?)", (i + 1, uz, ru, st, ic, i))
             for i, p in enumerate(PRODUCTS):
-                c.execute("INSERT INTO products(cat_id,uz,ru,duz,dru,price,unit,tags,sort) VALUES(?,?,?,?,?,?,?,?,?)",
-                          (p[0] + 1, p[1], p[2], p[3], p[4], p[5], p[6], p[7], i))
+                c.execute("INSERT INTO products(cat_id,uz,ru,duz,dru,price,unit,tags,img,sort) VALUES(?,?,?,?,?,?,?,?,?,?)",
+                          (p[0] + 1, p[1], p[2], p[3], p[4], p[5], p[6], p[7], PHOTO_BASE + PHOTOS[p[1]] if p[1] in PHOTOS else "", i))
             for n, r, lg, pw, st in STAFF:
                 c.execute("INSERT INTO staff(name,role,pin,login,stations,created) VALUES(?,?,?,?,?,?)", (n, r, hpin(pw), lg, st, now()))
             for i in range(1, 16):
                 c.execute("INSERT INTO tables_(name,sort) VALUES(?,?)", (str(i), i))
             c.commit()
+        # eski bazaga: yangi sozlamalar va rasmsiz namunaviy taomlarga rasm
+        st = self.get("settings")
+        if any(k not in st for k in DEFAULT_SETTINGS):
+            self.set("settings", {**DEFAULT_SETTINGS, **st})
+        if not self.get("photos_v1"):
+            for nm, pid in PHOTOS.items():
+                c.execute("UPDATE products SET img=? WHERE uz=? AND (img IS NULL OR img='')", (PHOTO_BASE + pid, nm))
+            self.set("photos_v1", True)
 
     def get(self, k):
         r = self.c.execute("SELECT v FROM kv WHERE k=?", (k,)).fetchone()
@@ -224,6 +237,29 @@ def add_items(db, order_id, items, status, source, by_id):
         n += 1
     if not n:
         raise Err("Taom tanlanmagan.")
+
+
+IMG_URL = re.compile(r"^https://[A-Za-z0-9.-]+\.[A-Za-z]{2,}/[^\s\"'<>]{1,400}$")
+
+
+def save_img(img, maxmb=2):
+    """data:image -> /uploads/xxx.jpg; tayyor https rasm havolasi yoki /uploads yo'li shundayligicha; boshqasi bo'sh."""
+    img = str(img or "")
+    if img.startswith("data:image/"):
+        m = re.match(r"^data:image/(jpeg|png|webp);base64,(.+)$", img)
+        if not m:
+            raise Err("Rasm JPG, PNG yoki WEBP bo'lsin.")
+        raw = base64.b64decode(m.group(2))
+        if len(raw) > maxmb * 1024 * 1024:
+            raise Err("Rasm %d MB dan kichik bo'lsin." % maxmb)
+        os.makedirs(UPLOADS, exist_ok=True)
+        fn = secrets.token_hex(8) + "." + {"jpeg": "jpg", "png": "png", "webp": "webp"}[m.group(1)]
+        with open(os.path.join(UPLOADS, fn), "wb") as f:
+            f.write(raw)
+        return "/uploads/" + fn
+    if re.match(r"^/uploads/[0-9a-f]{16}\.(jpg|png|webp)$", img) or IMG_URL.match(img):
+        return img
+    return ""
 
 
 def table_id(db, name):
@@ -583,6 +619,8 @@ def handle(db, act, d, token, ip):
             return db.rows(q + " ORDER BY l.id DESC LIMIT 400", *a)
         if act == "admin_data":
             return {**public_menu(db), "settings": db.get("settings"),
+                    "library": [{"name": k, "url": PHOTO_BASE + v} for k, v in PHOTOS.items()],
+                    "covers": [PHOTO_BASE + v for v in COVERS], "accents": list(ACCENTS),
                     "staff": db.rows("SELECT id,name,role,login,stations,phone,active,last_seen,created FROM staff ORDER BY active DESC, id"),
                     "all_tables": db.rows("SELECT * FROM tables_ ORDER BY sort,id")}
         if act == "save_settings":
@@ -594,6 +632,12 @@ def handle(db, act, d, token, ip):
                         v = max(0, min(50, int(v or 0)))
                     elif k == "guest_order":
                         v = bool(v)
+                    elif k in ("logo", "cover"):
+                        v = save_img(v, 3)
+                    elif k == "accent":
+                        v = v if re.match(r"^#[0-9a-fA-F]{6}$", str(v)) else "#c2502e"
+                    elif k == "theme":
+                        v = v if v in ("auto", "light", "dark") else "auto"
                     else:
                         v = str(v)[:300]
                     s[k] = v
@@ -618,21 +662,7 @@ def handle(db, act, d, token, ip):
                 raise Err("Nomi va narxini yozing.")
             if not db.one("SELECT id FROM cats WHERE id=?", int(d.get("cat_id") or 0)):
                 raise Err("Bo'limni tanlang.")
-            img = str(d.get("img") or "")
-            if img.startswith("data:image/"):
-                m = re.match(r"^data:image/(jpeg|png|webp);base64,(.+)$", img)
-                if not m:
-                    raise Err("Rasm JPG, PNG yoki WEBP bo'lsin.")
-                raw = base64.b64decode(m.group(2))
-                if len(raw) > 2 * 1024 * 1024:
-                    raise Err("Rasm 2 MB dan kichik bo'lsin.")
-                os.makedirs(UPLOADS, exist_ok=True)
-                fn = secrets.token_hex(8) + "." + {"jpeg": "jpg", "png": "png", "webp": "webp"}[m.group(1)]
-                with open(os.path.join(UPLOADS, fn), "wb") as f:
-                    f.write(raw)
-                img = "/uploads/" + fn
-            elif img and not re.match(r"^/uploads/[0-9a-f]{16}\.(jpg|png|webp)$", img):
-                img = ""
+            img = save_img(d.get("img"))
             vals = (int(d["cat_id"]), str(d.get("uz"))[:80], str(d.get("ru") or "")[:80], str(d.get("duz") or "")[:160],
                     str(d.get("dru") or "")[:160], price, str(d.get("unit") or "porsiya")[:20], str(d.get("tags") or "")[:40],
                     img, 1 if d.get("available", True) else 0, int(d.get("sort") or 0))
