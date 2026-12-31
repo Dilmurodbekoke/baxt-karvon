@@ -36,7 +36,7 @@ function fresh(){const d=JSON.parse(JSON.stringify(SEED));d.settings.wifi="karvo
  // namunaviy smena, xarajat, mijoz, bron va fikrlar
  const mid=Math.floor((t+TZ)/86400)*86400-TZ,dd=k=>new Date((mid-k*86400+TZ)*1000).toISOString().slice(0,10);
  for(let k=6;k>=0;k--)[2,3,4,5].forEach(sid=>{const st=mid-k*86400+(9.5+r())*3600,en=k?st+(11+r()*2)*3600:0;if(!k&&(sid===3||sid===5))return;if(k||st<t)d.shifts.push({id:d.shifts.length+1,staff_id:sid,start:Math.floor(st),end:en?Math.floor(en):null});});
- for(let k=6;k>=0;k--){d.expenses.push({id:d.expenses.length+1,day:dd(k),cat:"Mahsulot",amount:(300+Math.floor(r()*500))*1000,note:pick(["Go'sht va sabzavot","Bozor","Ichimliklar","Non uchun un"]),staff_id:1,created:mid-k*86400+36000});
+ for(let k=6;k>=0;k--){d.expenses.push({id:d.expenses.length+1,day:dd(k),cat:"Mahsulot",amount:(k?300+Math.floor(r()*500):90+Math.floor(r()*60))*1000,note:pick(["Go'sht va sabzavot","Bozor","Ichimliklar","Non uchun un"]),staff_id:1,created:mid-k*86400+36000});
   if(k===5)d.expenses.push({id:d.expenses.length+1,day:dd(k),cat:"Kommunal",amount:850000,note:"Svet va suv",staff_id:1,created:mid-k*86400});if(k===3)d.expenses.push({id:d.expenses.length+1,day:dd(k),cat:"Gaz",amount:420000,note:"",staff_id:1,created:mid-k*86400});}
  d.expenses.push({id:d.expenses.length+1,day:dd(0).slice(0,8)+"01",cat:"Ijara",amount:6000000,note:"Oylik ijara",staff_id:1,created:mid});
  [["Bekzod","901112233",18450,7,615000],["Nodira","935556677",9200,4,306000],["Sardor","977778899",4100,2,137000],["","998887766",1500,1,50000],["Malika","912223344",12600,5,420000]].forEach(([n,ph,pt,v,sp],i)=>d.customers.push({id:i+1,phone:ph,name:n,points:pt,visits:v,spent:sp,created:t-20*86400,last:t-(i+1)*86400}));
