@@ -1218,7 +1218,7 @@ class H(BaseHTTPRequestHandler):
         if p in ("/", "/ofitsiant", "/oshxona", "/admin", "/index.html"):
             with open(INDEX, "rb") as f:
                 return self.send(200, f.read(), "text/html; charset=utf-8", "no-cache")
-        if p in ("/qrcode.js", "/app.js", "/tr.js"):
+        if p in ("/qrcode.js", "/app.js", "/tr.js", "/jsqr.js"):
             with open(os.path.join(BASE, p[1:]), "rb") as f:
                 return self.send(200, f.read(), "application/javascript; charset=utf-8", "no-cache")
         m = re.match(r"^/uploads/([0-9a-f]{16}\.(jpg|png|webp))$", p)

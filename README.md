@@ -37,6 +37,7 @@ QR menyu + ofitsiant + oshxona + egasi paneli. Hamma telefonlar bitta serverga u
 - **Smena va choychaqa:** ofitsiant va oshpaz "Smenani boshlash/tugatish" tugmasini bosadi. Choychaqa stolni yopishda yoziladi. Egasi kim necha soat ishlaganini, savdosini va choychaqasini ko'radi.
 - **Mehmon fikrlari:** mehmon stol QR'i orqali ovqat va xizmatga 1-5 yulduz va fikr qoldiradi. Egasi o'rtacha bahoni va ofitsiantlar bo'yicha bahoni ko'radi. Past baho Telegram'ga keladi.
 - **Telegram kunlik hisobot:** Sozlamalarda @BotFather orqali ochilgan bot tokeni va Chat ID yoziladi, "Har kuni kunlik hisobot" yoqiladi va vaqti tanlanadi (masalan 23:30). Hisobotda tushum, cheklar, xarajat, sof foyda, choychaqa, eng ko'p sotilgan taomlar, eng yaxshi ofitsiant, baholar va kam qolgan mahsulotlar bo'ladi. Bot tokeni hech kimga ko'rsatilmaydi.
+- **Saytning o'zida QR skanerlash:** QR'siz kirgan mehmon "📷 Stol QR kodini skanerlash" tugmasini bosadi, kamera sahifaning ichida ochiladi va stol QR kodini o'qiydi, keyin o'sha stol uchun buyurtma ochiladi. Kameraga ruxsat berilmasa yoki kamera ochilmasa, QR kod rasmini tanlash mumkin. Brauzerlar kamerani faqat https manzilda ochadi: restoran serveri oddiy http (masalan 192.168...) bo'lsa, rasm tanlash ishlaydi, kamera esa https ulanganda ishlaydi.
 Bonus, bron va baholashni Sozlamalarda o'chirib qo'yish mumkin.
 
 ## Hisob-kitob qoidasi
@@ -47,7 +48,7 @@ Faqat Python 3.8+ kerak, hech narsa o'rnatilmaydi:
 ```
 python3 server.py --port 8080
 ```
-Fayllar bir papkada: `server.py`, `index.html`, `app.js`, `qrcode.js`. Ma'lumotlar `restoran.db` faylida (zaxira uchun shu faylni nusxalang).
+Fayllar bir papkada: `server.py`, `index.html`, `app.js`, `tr.js`, `qrcode.js`, `jsqr.js`. Ma'lumotlar `restoran.db` faylida (zaxira uchun shu faylni nusxalang).
 Birinchi loginlar (login / parol): egasi / 1234, jasur / 1111, dilshod / 2222, oshpaz / 3333 (oshxona va bar), mangalchi / 4444 (mangal). Darhol Egasi paneli > Ishchilar'da parollarni o'zgartiring.
 Eski bazadan yangilansa, har bir xodimga ismidan login yasaladi va eski PIN kodi parol bo'lib qoladi.
 Parollar bazada shifrlangan holda (PBKDF2) saqlanadi. 10 daqiqada 8 marta xato kiritilsa, kirish vaqtincha to'xtaydi.
