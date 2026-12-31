@@ -6,7 +6,7 @@ Faqat Python (3.8+) kerak, hech narsa o'rnatilmaydi.
 Ishga tushirish:   python3 server.py            (port 8080)
 Boshqa port:       python3 server.py --port 8090
 
-Mehmon menyusi:  http://SERVER/?stol=5   (har stolga QR kod: Egasi paneli > Stollar)
+Mehmon menyusi:  faqat stoldagi QR kod orqali ochiladi (Egasi paneli > Stollar va QR)
 Ofitsiant:       http://SERVER/ofitsiant
 Oshxona/mangal:  http://SERVER/oshxona
 Egasi paneli:    http://SERVER/admin
@@ -16,7 +16,7 @@ Darhol Egasi paneli > Ishchilar bo'limida parollarni o'zgartiring.
 import argparse, base64, calendar, hashlib, hmac, json, os, re, secrets, sqlite3, threading, time, urllib.parse, urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-TZ = 5 * 3600                      # Toshkent vaqti
+TZ = 5 * 3600                      # O‘zbekiston vaqti (Samarqand)
 BASE = os.path.dirname(os.path.abspath(__file__))
 INDEX = os.path.join(BASE, "index.html")
 UPLOADS = os.path.join(BASE, "uploads")
@@ -27,10 +27,11 @@ PAYS = ("naqd", "karta", "click", "payme")
 
 DEFAULT_SETTINGS = {
     "name": "Baxt Karvon", "about_uz": "Shashlik, milliy taomlar va issiq choy", "about_ru": "Шашлык, национальная кухня и горячий чай",
-    "phone": "+998 90 000 00 00", "address": "Toshkent", "open_from": "10:00", "open_to": "23:30",
+    "phone": "+998 90 000 00 00", "address": "Samarqand", "open_from": "10:00", "open_to": "23:30",
     "service": 10, "max_discount": 10, "wifi": "", "tg_token": "", "tg_chat": "", "guest_order": True,
     "logo": "", "cover": "https://images.unsplash.com/photo-1621790404813-df280c2de418", "accent": "#c2502e", "theme": "auto",
 }
+EN = {"Shashliklar": "Grill & kebabs", "Milliy taomlar": "Uzbek dishes", "Salatlar": "Salads", "Non va somsa": "Bread & samsa", "Ichimliklar": "Drinks", "Shirinliklar": "Desserts", "Mol go'shti shashlik": ["Beef shashlik", "Tender beef with onions"], "Qo'y go'shti shashlik": ["Lamb shashlik", "Young lamb"], "Lyulya kabob": ["Lula kebab", "Minced meat with spices"], "Jigar shashlik": ["Liver shashlik", "With lamb fat"], "Tovuq qanoti": ["Chicken wings", "Grilled, house sauce"], "Mangal sabzavotlari": ["Grilled vegetables", "Tomato, pepper, eggplant"], "Osh": ["Plov", "Devzira rice with beef"], "Qozon kabob": ["Kazan kebab", "Lamb with potatoes"], "Lag'mon": ["Lagman", "Hand-pulled noodles"], "Sho'rva": ["Shurpa", "Lamb soup"], "Manti": ["Manti", "5 pcs, with yogurt"], "Achchiq-chuchuk": ["Achichuk salad", "Tomato, onion, pepper"], "Baxt Karvon salati": ["Baxt Karvon salad", "Chef's special salad"], "Sezar": ["Caesar salad", "Chicken, croutons, sauce"], "Tandir non": ["Tandoor bread", ""], "Patir": ["Patir bread", ""], "Tandir somsa": ["Tandoor samsa", "With lamb"], "Ko'k choy": ["Green tea", "Teapot"], "Qora choy": ["Black tea", "Teapot, with lemon"], "Limonad 1 l": ["Lemonade 1 l", "Mint, lime"], "Kompot 1 l": ["Compote 1 l", "Homemade"], "Coca-Cola 1 l": ["Coca-Cola 1 l", ""], "Mineral suv": ["Mineral water", "0.5 l"], "Medovik": ["Honey cake", "One slice"], "Muzqaymoq": ["Ice cream", "3 scoops"], "Meva tarelkasi": ["Fruit plate", "Seasonal fruits"]}  # inglizcha nomlar
 ACCENTS = ("#c2502e", "#b8860b", "#2e7d5b", "#2f6db5", "#8e3b8e", "#1f1f1f")
 CATS = [  # (uz, ru, stansiya, belgi)
     ("Shashliklar", "Шашлыки", "mangal", "six"), ("Milliy taomlar", "Национальные блюда", "oshxona", "qozon"),
@@ -85,8 +86,12 @@ def day(ts):
     return time.strftime("%Y-%m-%d", time.gmtime(ts + TZ))
 
 
-def day_start(d):  # "2026-12-31" -> unix vaqt (Toshkent yarim tuni)
+def day_start(d):  # "2026-12-31" -> unix vaqt (O‘zbekiston vaqti bilan yarim tun)
     return calendar.timegm(time.strptime(d, "%Y-%m-%d")) - TZ
+
+
+def new_code():  # stol QR kodi uchun tasodifiy kalit: uni bilmagan odam menyuga kira olmaydi
+    return secrets.token_urlsafe(8)[:10]
 
 
 def hpin(pin, salt=None):
@@ -134,6 +139,14 @@ class DB:
         for col, ddl in (("login", "TEXT"), ("stations", "TEXT DEFAULT ''"), ("phone", "TEXT DEFAULT ''"), ("created", "INTEGER DEFAULT 0"), ("last_seen", "INTEGER DEFAULT 0")):
             if col not in cols:
                 c.execute("ALTER TABLE staff ADD COLUMN %s %s" % (col, ddl))
+        pcols = {r[1] for r in c.execute("PRAGMA table_info(products)")}
+        for col in ("en", "den"):
+            if col not in pcols:
+                c.execute("ALTER TABLE products ADD COLUMN %s TEXT DEFAULT ''" % col)
+        if "en" not in {r[1] for r in c.execute("PRAGMA table_info(cats)")}:
+            c.execute("ALTER TABLE cats ADD COLUMN en TEXT DEFAULT ''")
+        if "code" not in {r[1] for r in c.execute("PRAGMA table_info(tables_)")}:
+            c.execute("ALTER TABLE tables_ ADD COLUMN code TEXT")
         icols = {r[1] for r in c.execute("PRAGMA table_info(items)")}
         for col in ("cook_by", "cook_at", "ready_by", "ready_at", "served_by", "served_at"):
             if col not in icols:
@@ -162,12 +175,24 @@ class DB:
             for n, r, lg, pw, st in STAFF:
                 c.execute("INSERT INTO staff(name,role,pin,login,stations,created) VALUES(?,?,?,?,?,?)", (n, r, hpin(pw), lg, st, now()))
             for i in range(1, 16):
-                c.execute("INSERT INTO tables_(name,sort) VALUES(?,?)", (str(i), i))
+                c.execute("INSERT INTO tables_(name,sort,code) VALUES(?,?,?)", (str(i), i, new_code()))
             c.commit()
         # eski bazaga: yangi sozlamalar va rasmsiz namunaviy taomlarga rasm
         st = self.get("settings")
         if any(k not in st for k in DEFAULT_SETTINGS):
             self.set("settings", {**DEFAULT_SETTINGS, **st})
+        for r in c.execute("SELECT id FROM tables_ WHERE code IS NULL OR code=''").fetchall():
+            c.execute("UPDATE tables_ SET code=? WHERE id=?", (new_code(), r[0]))
+        if not self.get("en_v1"):
+            for k, v in EN.items():
+                if isinstance(v, str):
+                    c.execute("UPDATE cats SET en=? WHERE uz=? AND (en IS NULL OR en='')", (v, k))
+                else:
+                    c.execute("UPDATE products SET en=?, den=? WHERE uz=? AND (en IS NULL OR en='')", (v[0], v[1], k))
+            if st.get("address") == "Toshkent":
+                self.set("settings", {**self.get("settings"), "address": "Samarqand"})
+            self.set("en_v1", True)
+        c.commit()
         if not self.get("photos_v1"):
             for nm, pid in PHOTOS.items():
                 c.execute("UPDATE products SET img=? WHERE uz=? AND (img IS NULL OR img='')", (PHOTO_BASE + pid, nm))
@@ -260,6 +285,14 @@ def save_img(img, maxmb=2):
     if re.match(r"^/uploads/[0-9a-f]{16}\.(jpg|png|webp)$", img) or IMG_URL.match(img):
         return img
     return ""
+
+
+def table_by_code(db, code):
+    code = str(code or "")
+    t = db.one("SELECT id,name FROM tables_ WHERE code=? AND active=1", code) if re.match(r"^[A-Za-z0-9_-]{6,20}$", code) else None
+    if not t:
+        raise Err("Stoldagi QR kodni qayta skanerlang.")
+    return t
 
 
 def table_id(db, name):
@@ -376,8 +409,11 @@ def handle(db, act, d, token, ip):
     with lock:
         if act == "menu":
             return public_menu(db)
+        if act == "guest_table":
+            t = table_by_code(db, d.get("code"))
+            return {"table": t["name"]}
         if act == "guest_state":
-            tid = table_id(db, d.get("table"))
+            tid = table_by_code(db, d.get("code"))["id"]
             o = db.one("SELECT * FROM orders WHERE table_id=? AND status='open'", tid)
             calls = db.rows("SELECT kind,created FROM calls WHERE table_id=? AND done=0", tid)
             if not o:
@@ -389,15 +425,15 @@ def handle(db, act, d, token, ip):
             rate("go" + ip, 8, 600)
             if not db.get("settings").get("guest_order", True):
                 raise Err("Buyurtmani ofitsiantga ayting.")
-            tid = table_id(db, d.get("table"))
-            oid = open_order(db, tid)
+            t = table_by_code(db, d.get("code"))
+            oid = open_order(db, t["id"])
             add_items(db, oid, d.get("items") or [], "pending", "guest", None)
             db.c.commit()
-            tg(db, "Stol %s: mehmon buyurtma berdi" % d.get("table"))
+            tg(db, "Stol %s: mehmon buyurtma berdi" % t["name"])
             return True
         if act == "guest_call":
             rate("gc" + ip, 10, 600)
-            tid = table_id(db, d.get("table"))
+            tid = table_by_code(db, d.get("code"))["id"]
             kind = "bill" if d.get("kind") == "bill" else "waiter"
             if not db.one("SELECT id FROM calls WHERE table_id=? AND kind=? AND done=0", tid, kind):
                 db.c.execute("INSERT INTO calls(table_id,kind,pay,created) VALUES(?,?,?,?)",
@@ -644,13 +680,13 @@ def handle(db, act, d, token, ip):
             db.set("settings", s); log(db, me, "sozlama", None, "Sozlamalar saqlandi"); db.c.commit(); return True
         if act == "save_cat":
             st = d.get("station") if d.get("station") in STATIONS else "oshxona"
-            vals = (str(d.get("uz") or "")[:60], str(d.get("ru") or "")[:60], st, str(d.get("icon") or "qozon")[:20], int(d.get("sort") or 0))
+            vals = (str(d.get("uz") or "")[:60], str(d.get("ru") or "")[:60], st, str(d.get("icon") or "qozon")[:20], int(d.get("sort") or 0), str(d.get("en") or "")[:60])
             if not vals[0]:
                 raise Err("Nomini yozing.")
             if d.get("id"):
-                db.c.execute("UPDATE cats SET uz=?,ru=?,station=?,icon=?,sort=? WHERE id=?", vals + (int(d["id"]),))
+                db.c.execute("UPDATE cats SET uz=?,ru=?,station=?,icon=?,sort=?,en=? WHERE id=?", vals + (int(d["id"]),))
             else:
-                db.c.execute("INSERT INTO cats(uz,ru,station,icon,sort) VALUES(?,?,?,?,?)", vals)
+                db.c.execute("INSERT INTO cats(uz,ru,station,icon,sort,en) VALUES(?,?,?,?,?,?)", vals)
             db.c.commit(); return True
         if act == "del_cat":
             if db.one("SELECT id FROM products WHERE cat_id=?", int(d.get("id") or 0)):
@@ -665,14 +701,14 @@ def handle(db, act, d, token, ip):
             img = save_img(d.get("img"))
             vals = (int(d["cat_id"]), str(d.get("uz"))[:80], str(d.get("ru") or "")[:80], str(d.get("duz") or "")[:160],
                     str(d.get("dru") or "")[:160], price, str(d.get("unit") or "porsiya")[:20], str(d.get("tags") or "")[:40],
-                    img, 1 if d.get("available", True) else 0, int(d.get("sort") or 0))
+                    img, 1 if d.get("available", True) else 0, int(d.get("sort") or 0), str(d.get("en") or "")[:80], str(d.get("den") or "")[:160])
             if d.get("id"):
                 old = db.one("SELECT price FROM products WHERE id=?", int(d["id"]))
-                db.c.execute("UPDATE products SET cat_id=?,uz=?,ru=?,duz=?,dru=?,price=?,unit=?,tags=?,img=?,available=?,sort=? WHERE id=?",
+                db.c.execute("UPDATE products SET cat_id=?,uz=?,ru=?,duz=?,dru=?,price=?,unit=?,tags=?,img=?,available=?,sort=?,en=?,den=? WHERE id=?",
                              vals + (int(d["id"]),))
                 log(db, me, "menyu", None, "%s tahrirlandi%s" % (vals[1], (", narx %s → %s" % (old["price"], price)) if old and old["price"] != price else ""))
             else:
-                db.c.execute("INSERT INTO products(cat_id,uz,ru,duz,dru,price,unit,tags,img,available,sort) VALUES(?,?,?,?,?,?,?,?,?,?,?)", vals)
+                db.c.execute("INSERT INTO products(cat_id,uz,ru,duz,dru,price,unit,tags,img,available,sort,en,den) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)", vals)
                 log(db, me, "menyu", None, "Yangi taom: %s, %s so'm" % (vals[1], price))
             db.c.commit(); return True
         if act == "toggle_product":
@@ -738,6 +774,12 @@ def handle(db, act, d, token, ip):
             db.c.execute("DELETE FROM staff WHERE id=?", (sid,))
             log(db, me, "ishchi", None, "%s o'chirildi" % s2["name"])
             db.c.commit(); return {"archived": False}
+        if act == "new_codes":
+            ids = [int(x) for x in (d.get("ids") or [])] or [r["id"] for r in db.rows("SELECT id FROM tables_")]
+            for i in ids:
+                db.c.execute("UPDATE tables_ SET code=? WHERE id=?", (new_code(), i))
+            log(db, me, "sozlama", None, "QR kodlar yangilandi (%d ta stol)" % len(ids))
+            db.c.commit(); return True
         if act == "save_tables":
             names = [str(x).strip()[:20] for x in (d.get("names") or []) if str(x).strip()][:200]
             if not names:
@@ -753,7 +795,7 @@ def handle(db, act, d, token, ip):
                 if n in old:
                     db.c.execute("UPDATE tables_ SET active=1, sort=? WHERE id=?", (i, old[n]))
                 else:
-                    db.c.execute("INSERT INTO tables_(name,sort) VALUES(?,?)", (n, i))
+                    db.c.execute("INSERT INTO tables_(name,sort,code) VALUES(?,?,?)", (n, i, new_code()))
             db.c.commit(); return True
         if act == "export_csv":
             r = report(db, d.get("from") or day(now()), d.get("to") or d.get("from") or day(now()))

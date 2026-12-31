@@ -295,6 +295,28 @@ body.hasdemo{padding-top:38px}body.hasdemo .s-top,body.hasdemo .g-nav{top:38px}
 .covers{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:8px;margin-top:8px}.covers button{aspect-ratio:16/10;border-radius:12px;background:var(--soft) center/cover;border:3px solid transparent}.covers button.on{border-color:var(--ac)}
 .hint{font-size:12.5px;color:var(--mut);margin-top:4px}
 .tabs button{display:flex;align-items:center;gap:6px}
+
+.qcard .qopen,.qcard .qone{display:inline-block;margin:8px 4px 0;font-size:12.5px;font-weight:700;color:var(--ac);background:none;border:0;cursor:pointer;text-decoration:none;padding:4px}
+.qcard{color:#2b1d12}
+@media print{.noprint{display:none!important}}
+/* QR orqali kirish */
+.qrgate{min-height:100vh;display:flex;align-items:center;justify-content:center;padding:24px 16px;background:#2b1d12 center/cover no-repeat;position:relative}
+.qrgate:before{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(20,12,6,.55),rgba(20,12,6,.85))}
+.qg-in{position:relative;max-width:420px;width:100%;text-align:center;color:#fff}
+.qg-in h1{font:700 30px Lora,serif;margin:0 0 18px;text-shadow:0 2px 10px rgba(0,0,0,.4)}
+.qg-card{background:var(--card);color:var(--dk);border-radius:24px;padding:26px 22px;box-shadow:0 20px 50px rgba(0,0,0,.35)}
+.qg-card svg{color:var(--ac);margin-bottom:8px}
+.qg-card h2{font:700 21px Lora,serif;margin:0 0 8px}
+.qg-card p{margin:0;color:var(--mut);font-size:15px;line-height:1.5}
+.qg-foot{margin-top:16px;font-size:13.5px;opacity:.85}
+.qg-foot a{color:#fff}
+.gx-lang button{min-width:42px}
+/* buyurtma qadamlari */
+.gx-steps{display:flex;align-items:center;justify-content:center;gap:6px;flex-wrap:wrap;margin:4px 0 12px;font-size:13px;color:var(--mut)}
+.gx-steps span{display:inline-flex;align-items:center;gap:6px;background:var(--card);border-radius:999px;padding:6px 10px;box-shadow:var(--shadow)}
+.gx-steps b{display:inline-grid;place-items:center;width:20px;height:20px;border-radius:50%;background:var(--ac);color:#fff;font-size:12px}
+.gx-steps i{font-style:normal;opacity:.5}
+.gx-steps.done1{display:none}
 </style>
 </head>
 <body>
