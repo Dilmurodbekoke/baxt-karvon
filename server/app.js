@@ -168,7 +168,7 @@ const Guest={L:(GT[ls.get("bk_lang","uz")]?ls.get("bk_lang","uz"):"uz"),cart:{},
   if(!this.stol)return this.qrGate();
   this.render();this.poll();timer=setInterval(()=>this.poll(),8000);
  },
- qrGate(){const s=MENU.settings,cover=IMG(s.cover,1200);const draw=()=>{const T=GT[this.L];document.documentElement.lang=this.L==="uzc"?"uz-Cyrl":this.L;
+ qrGate(){const s=MENU.settings,cover=IMG(s.cover,1200);Theme.apply();const draw=()=>{const T=GT[this.L];document.documentElement.lang=this.L==="uzc"?"uz-Cyrl":this.L;
    app.innerHTML='<div class="qrgate"'+(cover?' style="background-image:url(\''+esc(cover)+'\')"':'')+'><div class="qg-in"><div class="gx-pill gx-lang" id="lang" style="margin:0 auto 18px;width:max-content">'+LANGS.map(([k,n])=>'<button data-l="'+k+'" class="notr'+(k===this.L?" on":"")+'">'+n+'</button>').join("")+'</div>'+
     '<div class="gx-logo" style="margin:0 auto 12px">'+(s.logo?'<img src="'+esc(IMG(s.logo,200))+'" alt="">':LOGO)+'</div><h1>'+esc(s.name)+'</h1>'+
     '<div class="qg-card"><svg viewBox="0 0 64 64" width="84" height="84" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><rect x="6" y="6" width="18" height="18" rx="3"/><rect x="40" y="6" width="18" height="18" rx="3"/><rect x="6" y="40" width="18" height="18" rx="3"/><path d="M40 40h6v6M58 40v18H46M40 52v6M12 12h6v6h-6zM46 12h6v6h-6zM12 46h6v6h-6z"/></svg>'+
