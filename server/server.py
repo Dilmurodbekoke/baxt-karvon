@@ -10,7 +10,8 @@ Mehmon menyusi:  http://SERVER/?stol=5   (har stolga QR kod: Egasi paneli > Stol
 Ofitsiant:       http://SERVER/ofitsiant
 Oshxona/mangal:  http://SERVER/oshxona
 Egasi paneli:    http://SERVER/admin
-Birinchi PIN kodlar: egasi 1234, ofitsiantlar 1111 va 2222, oshxona 3333. Darhol o'zgartiring.
+Birinchi loginlar (login / parol): egasi / 1234, jasur / 1111, dilshod / 2222, oshpaz / 3333, mangalchi / 4444.
+Darhol Egasi paneli > Ishchilar bo'limida parollarni o'zgartiring.
 """
 import argparse, base64, calendar, hashlib, hmac, json, os, re, secrets, sqlite3, threading, time, urllib.parse, urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -60,7 +61,11 @@ PRODUCTS = [  # (bo'lim, uz, ru, tavsif uz, tavsif ru, narx, birlik, belgilar)
     (5, "Medovik", "Медовик", "Bir bo'lak", "Один кусок", 25000, "dona", ""),
     (5, "Muzqaymoq", "Мороженое", "3 shar", "3 шарика", 18000, "porsiya", ""),
     (5, "Meva tarelkasi", "Фруктовая тарелка", "Mavsumiy mevalar", "Сезонные фрукты", 45000, "porsiya", "")]
-STAFF = [("Egasi", "admin", "1234"), ("Jasur", "waiter", "1111"), ("Dilshod", "waiter", "2222"), ("Oshxona", "kitchen", "3333")]
+STAFF = [  # (ism, vazifa, login, parol, stansiyalar)
+    ("Egasi", "admin", "egasi", "1234", ""), ("Jasur", "waiter", "jasur", "1111", ""), ("Dilshod", "waiter", "dilshod", "2222", ""),
+    ("Oshpaz", "kitchen", "oshpaz", "3333", "oshxona,bar"), ("Mangalchi", "kitchen", "mangalchi", "4444", "mangal")]
+ROLES = ("admin", "waiter", "kitchen")
+LOGIN_RE = re.compile(r"^[a-z0-9_.]{3,20}$")
 
 lock = threading.RLock()
 fails = {}
@@ -118,6 +123,30 @@ class DB:
         CREATE INDEX IF NOT EXISTS i_items_order ON items(order_id);
         CREATE INDEX IF NOT EXISTS i_orders_status ON orders(status);
         """)
+        c.execute("CREATE TABLE IF NOT EXISTS log(id INTEGER PRIMARY KEY, ts INTEGER, staff_id INTEGER, act TEXT, order_id INTEGER, detail TEXT)")
+        c.execute("CREATE INDEX IF NOT EXISTS i_log_ts ON log(ts)")
+        cols = {r[1] for r in c.execute("PRAGMA table_info(staff)")}
+        for col, ddl in (("login", "TEXT"), ("stations", "TEXT DEFAULT ''"), ("phone", "TEXT DEFAULT ''"), ("created", "INTEGER DEFAULT 0"), ("last_seen", "INTEGER DEFAULT 0")):
+            if col not in cols:
+                c.execute("ALTER TABLE staff ADD COLUMN %s %s" % (col, ddl))
+        icols = {r[1] for r in c.execute("PRAGMA table_info(items)")}
+        for col in ("cook_by", "cook_at", "ready_by", "ready_at", "served_by", "served_at"):
+            if col not in icols:
+                c.execute("ALTER TABLE items ADD COLUMN %s INTEGER" % col)
+        # eski bazada login yo'q bo'lsa: ismdan login yasaladi, eski PIN parol bo'lib qoladi
+        used = set()
+        for r in c.execute("SELECT id,name,login FROM staff").fetchall():
+            if r[2]:
+                used.add(r[2]); continue
+            base = re.sub(r"[^a-z0-9]", "", r[1].lower().replace("'", "")) or "xodim"
+            base = (base + "xodim")[:20] if len(base) < 3 else base[:16]
+            lg, n = base, 1
+            while lg in used:
+                n += 1; lg = base + str(n)
+            used.add(lg)
+            c.execute("UPDATE staff SET login=? WHERE id=?", (lg, r[0]))
+        c.execute("CREATE UNIQUE INDEX IF NOT EXISTS i_staff_login ON staff(login)")
+        c.commit()
         if not self.get("settings"):
             self.set("settings", DEFAULT_SETTINGS)
             for i, (uz, ru, st, ic) in enumerate(CATS):
@@ -125,8 +154,8 @@ class DB:
             for i, p in enumerate(PRODUCTS):
                 c.execute("INSERT INTO products(cat_id,uz,ru,duz,dru,price,unit,tags,sort) VALUES(?,?,?,?,?,?,?,?,?)",
                           (p[0] + 1, p[1], p[2], p[3], p[4], p[5], p[6], p[7], i))
-            for n, r, pin in STAFF:
-                c.execute("INSERT INTO staff(name,role,pin) VALUES(?,?,?)", (n, r, hpin(pin)))
+            for n, r, lg, pw, st in STAFF:
+                c.execute("INSERT INTO staff(name,role,pin,login,stations,created) VALUES(?,?,?,?,?,?)", (n, r, hpin(pw), lg, st, now()))
             for i in range(1, 16):
                 c.execute("INSERT INTO tables_(name,sort) VALUES(?,?)", (str(i), i))
             c.commit()
@@ -246,6 +275,49 @@ def report(db, d1, d2):
                                          "service_sum", "total", "guests")} for o in orders][-300:]}
 
 
+def log(db, sid, act, oid=None, detail=""):
+    db.c.execute("INSERT INTO log(ts,staff_id,act,order_id,detail) VALUES(?,?,?,?,?)", (now(), sid, act, oid, str(detail)[:200]))
+
+
+def stations_of(st):
+    return [x for x in (st or "").split(",") if x in STATIONS] or list(STATIONS)
+
+
+def team(db, d1, d2):
+    """Har bir ishchi: nima qilyapti, qancha ishladi. Stol va ofitsiant jadvali."""
+    a, b = day_start(d1), day_start(d2) + 86400
+    staff = db.rows("SELECT id,name,role,login,stations,phone,active,last_seen,created FROM staff ORDER BY active DESC, role, id")
+    opened = [order_full(db, o) for o in db.rows("SELECT * FROM orders WHERE status='open'")]
+    closed = [order_full(db, o) for o in db.rows("SELECT * FROM orders WHERE status='closed' AND closed>=? AND closed<?", a, b)]
+    tables = {}
+    for o in closed:
+        if o["waiter_id"]:
+            tables.setdefault(o["table"], {}).setdefault(str(o["waiter_id"]), 0)
+            tables[o["table"]][str(o["waiter_id"])] += 1
+    out = []
+    for s in staff:
+        x = {**s, "online": s["last_seen"] > now() - 120}
+        if s["role"] in ("waiter", "admin"):
+            my = [o for o in closed if o["waiter_id"] == s["id"]]
+            x["cheks"] = len(my); x["sum"] = sum(o["total"] for o in my); x["avg"] = round(x["sum"] / len(my)) if my else 0
+            x["guests"] = sum(o["guests"] or 0 for o in my); x["service"] = sum(o["service_sum"] for o in my)
+            x["discount"] = sum(o["discount_sum"] for o in my); x["tables_served"] = len({o["table"] for o in my})
+            x["now_tables"] = [{"table": o["table"], "total": o["total"], "opened": o["opened"], "items": len([i for i in o["items"] if i["status"] != "canceled"]),
+                                "ready": len([i for i in o["items"] if i["status"] == "ready"])} for o in opened if o["waiter_id"] == s["id"]]
+            x["served"] = db.one("SELECT COUNT(*) n FROM items WHERE served_by=? AND served_at>=? AND served_at<?", s["id"], a, b)["n"]
+        if s["role"] in ("kitchen", "admin"):
+            r = db.one("SELECT COUNT(*) n, SUM(qty) q, AVG(ready_at-COALESCE(cook_at,created)) t FROM items WHERE ready_by=? AND ready_at>=? AND ready_at<?", s["id"], a, b)
+            x["cooked"] = r["q"] or 0; x["cooked_lines"] = r["n"] or 0; x["avg_cook"] = round((r["t"] or 0) / 60, 1)
+            x["now_cooking"] = db.rows("SELECT i.name,i.qty,i.cook_at,t.name AS table_name FROM items i JOIN orders o ON o.id=i.order_id JOIN tables_ t ON t.id=o.table_id "
+                                       "WHERE i.status='cooking' AND i.cook_by=? AND o.status='open' ORDER BY i.cook_at", s["id"])
+        x["cancels"] = db.one("SELECT COUNT(*) n FROM log WHERE staff_id=? AND act='bekor' AND ts>=? AND ts<?", s["id"], a, b)["n"]
+        x["actions"] = db.one("SELECT COUNT(*) n FROM log WHERE staff_id=? AND ts>=? AND ts<?", s["id"], a, b)["n"]
+        la = db.one("SELECT ts,act,detail FROM log WHERE staff_id=? ORDER BY id DESC LIMIT 1", s["id"])
+        x["last_action"] = la
+        out.append(x)
+    return {"staff": out, "tables": tables, "unassigned": len([o for o in opened if not o["waiter_id"]])}
+
+
 def public_menu(db):
     s = db.get("settings")
     pub = {k: v for k, v in s.items() if k not in ("tg_token", "tg_chat")}
@@ -297,78 +369,148 @@ def handle(db, act, d, token, ip):
                 db.c.commit()
             return True
         if act == "login":
-            k = "l" + ip
-            if len([x for x in fails.get(k, []) if x > now() - 600]) >= 8:
-                raise Err("Ko'p xato urinish. 10 daqiqadan keyin urinib ko'ring.")
-            pin = str(d.get("pin") or "")
-            for s in db.rows("SELECT * FROM staff WHERE active=1"):
-                if okpin(pin, s["pin"]):
-                    tok = secrets.token_hex(20)
-                    db.c.execute("INSERT INTO sessions VALUES(?,?,?)", (tok, s["id"], now() + 16 * 3600))
-                    db.c.execute("DELETE FROM sessions WHERE expires<?", (now(),))
-                    db.c.commit()
-                    return {"token": tok, "staff": {"id": s["id"], "name": s["name"], "role": s["role"]}}
-            fails.setdefault(k, []).append(now())
-            raise Err("PIN kod noto'g'ri.")
+            lg = str(d.get("login") or "").strip().lower()[:20]
+            pw = str(d.get("password") or "")[:64]
+            for k in ("l" + ip, "u" + lg):
+                if len([x for x in fails.get(k, []) if x > now() - 600]) >= 8:
+                    raise Err("Ko'p xato urinish. 10 daqiqadan keyin urinib ko'ring.")
+            s = db.one("SELECT * FROM staff WHERE login=?", lg)
+            if s and okpin(pw, s["pin"]):
+                if not s["active"]:
+                    raise Err("Bu ishchi o'chirilgan. Egasiga murojaat qiling.")
+                tok = secrets.token_hex(20)
+                db.c.execute("INSERT INTO sessions VALUES(?,?,?)", (tok, s["id"], now() + 16 * 3600))
+                db.c.execute("DELETE FROM sessions WHERE expires<?", (now(),))
+                db.c.execute("UPDATE staff SET last_seen=? WHERE id=?", (now(), s["id"]))
+                log(db, s["id"], "kirdi", None, ip)
+                db.c.commit()
+                return {"token": tok, "staff": {"id": s["id"], "name": s["name"], "role": s["role"], "stations": stations_of(s["stations"])}}
+            for k in ("l" + ip, "u" + lg):
+                fails.setdefault(k, []).append(now())
+            raise Err("Login yoki parol noto'g'ri.")
 
         ses = db.one("SELECT s.* FROM sessions x JOIN staff s ON s.id=x.staff_id WHERE x.token=? AND x.expires>? AND s.active=1", token, now())
         if not ses:
             raise Err("AUTH")
         me, role = ses["id"], ses["role"]
+        mystations = stations_of(ses["stations"])
+        if ses["last_seen"] < now() - 30:
+            db.c.execute("UPDATE staff SET last_seen=? WHERE id=?", (now(), me)); db.c.commit()
 
         def need(*roles):
             if role != "admin" and role not in roles:
                 raise Err("Bu amal uchun ruxsat yo'q.")
 
+        def mine(o):  # ofitsiant faqat o'z stoli yoki hali hech kimga biriktirilmagan stol bilan ishlaydi
+            if role == "waiter" and o["waiter_id"] and o["waiter_id"] != me:
+                w = db.one("SELECT name FROM staff WHERE id=?", o["waiter_id"])
+                raise Err("Bu stol %s ga biriktirilgan." % (w["name"] if w else "boshqa ofitsiant"))
+            return o
+
+        def oget(oid):
+            o = db.one("SELECT * FROM orders WHERE id=? AND status='open'", int(oid or 0))
+            if not o:
+                raise Err("Chek topilmadi.")
+            return mine(o)
+
         if act == "logout":
+            log(db, me, "chiqdi")
             db.c.execute("DELETE FROM sessions WHERE token=?", (token,)); db.c.commit(); return True
         if act == "state":
             orders = [order_full(db, o) for o in db.rows("SELECT * FROM orders WHERE status='open' ORDER BY opened")]
             calls = db.rows("SELECT c.*, t.name AS table_name FROM calls c JOIN tables_ t ON t.id=c.table_id WHERE c.done=0 ORDER BY c.created")
-            return {"orders": orders, "calls": calls, "now": now(), "me": {"id": me, "name": ses["name"], "role": role}}
+            info = {"id": me, "name": ses["name"], "role": role, "stations": mystations}
+            if role == "waiter":
+                others = [{"table_id": o["table_id"], "waiter": o["waiter"]} for o in orders if o["waiter_id"] and o["waiter_id"] != me]
+                taken = {x["table_id"] for x in others}
+                orders = [o for o in orders if o["table_id"] not in taken]
+                calls = [c for c in calls if c["table_id"] not in taken]
+                return {"orders": orders, "calls": calls, "others": others, "now": now(), "me": info}
+            if role == "kitchen":
+                ko = []
+                for o in orders:
+                    its = [{k: i[k] for k in ("id", "name", "qty", "station", "status", "comment", "created", "updated", "cook_at", "cook_by")}
+                           for i in o["items"] if i["station"] in mystations and i["status"] in ("new", "cooking", "ready")]
+                    if its:
+                        ko.append({"id": o["id"], "table_id": o["table_id"], "table": o["table"], "waiter": o["waiter"], "opened": o["opened"], "items": its})
+                return {"orders": ko, "calls": [], "now": now(), "me": info}
+            return {"orders": orders, "calls": calls, "now": now(), "me": info}
         if act == "waiter_add":
             need("waiter")
             tid = table_id(db, d.get("table_id"))
-            oid = open_order(db, tid, me)
+            ex = db.one("SELECT * FROM orders WHERE table_id=? AND status='open'", tid)
+            if ex:
+                mine(ex)
+            oid = open_order(db, tid, me if role == "waiter" else None)
             add_items(db, oid, d.get("items") or [], "new", "waiter", me)
+            n = sum(int(x.get("qty") or 0) for x in (d.get("items") or []))
+            log(db, me, "buyurtma", oid, "Stol %s: %d ta taom" % (db.one("SELECT name FROM tables_ WHERE id=?", tid)["name"], n))
             db.c.commit(); return True
         if act == "confirm":
             need("waiter")
-            o = db.one("SELECT * FROM orders WHERE id=? AND status='open'", int(d.get("order_id") or 0))
-            if not o:
-                raise Err("Chek topilmadi.")
+            o = oget(d.get("order_id"))
             db.c.execute("UPDATE items SET status='new', updated=?, by_id=? WHERE order_id=? AND status='pending'", (now(), me, o["id"]))
-            if not o["waiter_id"]:
+            if not o["waiter_id"] and role == "waiter":
                 db.c.execute("UPDATE orders SET waiter_id=? WHERE id=?", (me, o["id"]))
+            log(db, me, "tasdiqladi", o["id"], "Mehmon buyurtmasi")
             db.c.commit(); return True
         if act == "item_status":
             it = db.one("SELECT i.* FROM items i JOIN orders o ON o.id=i.order_id WHERE i.id=? AND o.status='open'", int(d.get("id") or 0))
             st = d.get("status")
             if not it or st not in ITEM_FLOW:
                 raise Err("Taom topilmadi.")
+            o = db.one("SELECT * FROM orders WHERE id=?", it["order_id"])
             if st in ("cooking", "ready"):
                 need("kitchen", "waiter")
+                if role == "kitchen" and it["station"] not in mystations:
+                    raise Err("Bu taom sizning bo'limingizga tegishli emas.")
             elif st == "canceled" and it["status"] in ("cooking", "ready", "served"):
                 need()  # tayyorlanayotgan taomni faqat egasi bekor qiladi
             else:
                 need("waiter")
+            if role == "waiter":
+                mine(o)
             db.c.execute("UPDATE items SET status=?, updated=?, by_id=? WHERE id=?", (st, now(), me, it["id"]))
+            if st == "cooking":
+                db.c.execute("UPDATE items SET cook_by=?, cook_at=? WHERE id=?", (me, now(), it["id"]))
+            elif st == "ready":
+                db.c.execute("UPDATE items SET ready_by=?, ready_at=?, cook_at=COALESCE(cook_at,?), cook_by=COALESCE(cook_by,?) WHERE id=?", (me, now(), now(), me, it["id"]))
+            elif st == "served":
+                db.c.execute("UPDATE items SET served_by=?, served_at=? WHERE id=?", (me, now(), it["id"]))
+            tn = db.one("SELECT name FROM tables_ WHERE id=?", o["table_id"])["name"]
+            log(db, me, {"cooking": "boshladi", "ready": "tayyor", "served": "keltirdi", "canceled": "bekor", "new": "tasdiqladi"}.get(st, st), o["id"],
+                "Stol %s: %s × %d" % (tn, it["name"], it["qty"]))
             db.c.commit(); return True
         if act == "item_qty":
             need("waiter")
             it = db.one("SELECT i.* FROM items i JOIN orders o ON o.id=i.order_id WHERE i.id=? AND o.status='open'", int(d.get("id") or 0))
+            if it:
+                mine(db.one("SELECT * FROM orders WHERE id=?", it["order_id"]))
             if not it or it["status"] not in ("pending", "new"):
                 raise Err("Tayyorlanayotgan taomni o'zgartirib bo'lmaydi.")
             q = max(1, min(99, int(d.get("qty") or 1)))
             db.c.execute("UPDATE items SET qty=?, updated=? WHERE id=?", (q, now(), it["id"])); db.c.commit(); return True
         if act == "call_done":
             need("waiter")
-            db.c.execute("UPDATE calls SET done=? WHERE id=?", (now(), int(d.get("id") or 0))); db.c.commit(); return True
+            c = db.one("SELECT * FROM calls WHERE id=?", int(d.get("id") or 0))
+            if c:
+                o = db.one("SELECT * FROM orders WHERE table_id=? AND status='open'", c["table_id"])
+                if o:
+                    mine(o)
+                db.c.execute("UPDATE calls SET done=? WHERE id=?", (now(), c["id"]))
+                log(db, me, "chaqiruv", o["id"] if o else None, "Stol %s: %s" % (db.one("SELECT name FROM tables_ WHERE id=?", c["table_id"])["name"], "hisob" if c["kind"] == "bill" else "chaqiruv"))
+            db.c.commit(); return True
         if act == "order_set":
             need("waiter")
-            o = db.one("SELECT * FROM orders WHERE id=? AND status='open'", int(d.get("order_id") or 0))
-            if not o:
-                raise Err("Chek topilmadi.")
+            o = oget(d.get("order_id"))
+            if "waiter_id" in d:
+                need()
+                wid = int(d["waiter_id"] or 0) or None
+                if wid and not db.one("SELECT id FROM staff WHERE id=? AND active=1 AND role IN ('waiter','admin')", wid):
+                    raise Err("Bunday ofitsiant yo'q.")
+                db.c.execute("UPDATE orders SET waiter_id=? WHERE id=?", (wid, o["id"]))
+                w = db.one("SELECT name FROM staff WHERE id=?", wid) if wid else None
+                log(db, me, "biriktirdi", o["id"], "Stolga: " + (w["name"] if w else "hech kim"))
             if "guests" in d:
                 db.c.execute("UPDATE orders SET guests=? WHERE id=?", (max(0, min(99, int(d["guests"] or 0))), o["id"]))
             if "discount" in d:
@@ -376,6 +518,7 @@ def handle(db, act, d, token, ip):
                 if role != "admin" and disc > int(db.get("settings").get("max_discount") or 0):
                     raise Err("Bunday chegirmani faqat egasi qila oladi.")
                 db.c.execute("UPDATE orders SET discount=? WHERE id=?", (disc, o["id"]))
+                log(db, me, "chegirma", o["id"], "%d%%" % disc)
             if "service" in d:
                 need()
                 db.c.execute("UPDATE orders SET service=? WHERE id=?", (max(0, min(30, int(d["service"] or 0))), o["id"]))
@@ -386,13 +529,12 @@ def handle(db, act, d, token, ip):
                 if db.one("SELECT id FROM orders WHERE table_id=? AND status='open' AND id<>?", nt, o["id"]):
                     raise Err("Bu stol band.")
                 db.c.execute("UPDATE orders SET table_id=? WHERE id=?", (nt, o["id"]))
+                log(db, me, "ko'chirdi", o["id"], "Stol %s ga" % db.one("SELECT name FROM tables_ WHERE id=?", nt)["name"])
                 db.c.execute("UPDATE calls SET table_id=? WHERE table_id=? AND done=0", (nt, o["table_id"]))
             db.c.commit(); return True
         if act == "close":
             need("waiter")
-            o = db.one("SELECT * FROM orders WHERE id=? AND status='open'", int(d.get("order_id") or 0))
-            if not o:
-                raise Err("Chek topilmadi.")
+            o = oget(d.get("order_id"))
             f = order_full(db, o)
             if any(i["status"] == "pending" for i in f["items"]):
                 raise Err("Avval mehmon buyurtmasini tasdiqlang yoki bekor qiling.")
@@ -403,6 +545,9 @@ def handle(db, act, d, token, ip):
                 db.c.execute("UPDATE orders SET status='closed', closed=?, closed_by=?, pay=?, subtotal=?, total=? WHERE id=?",
                              (now(), me, pay, f["subtotal"], f["total"], o["id"]))
             db.c.execute("UPDATE calls SET done=? WHERE table_id=? AND done=0", (now(), o["table_id"]))
+            if not o["waiter_id"] and role == "waiter":
+                db.c.execute("UPDATE orders SET waiter_id=? WHERE id=?", (me, o["id"]))
+            log(db, me, "yopdi", o["id"], "Stol %s: %s so'm, %s" % (f["table"], "{:,}".format(f["total"]).replace(",", " "), d.get("pay") or "naqd"))
             db.c.commit()
             tg(db, "Stol %s yopildi: %s so'm (%s)" % (f["table"], "{:,}".format(f["total"]).replace(",", " "), d.get("pay") or "naqd"))
             return order_full(db, db.one("SELECT * FROM orders WHERE id=?", o["id"]))
@@ -411,6 +556,10 @@ def handle(db, act, d, token, ip):
             o = db.one("SELECT * FROM orders WHERE id=?", int(d.get("id") or 0))
             if not o:
                 raise Err("Chek topilmadi.")
+            if o["status"] == "open":
+                mine(o)
+            elif role == "waiter" and o["waiter_id"] != me:
+                raise Err("Bu chek sizniki emas.")
             return order_full(db, o)
 
         # --- faqat egasi ---
@@ -420,9 +569,21 @@ def handle(db, act, d, token, ip):
             if not (re.match(r"^\d{4}-\d\d-\d\d$", d1) and re.match(r"^\d{4}-\d\d-\d\d$", d2)):
                 raise Err("Sana noto'g'ri.")
             return report(db, d1, d2)
+        if act == "team":
+            d1 = d.get("from") or day(now()); d2 = d.get("to") or d1
+            if not (re.match(r"^\d{4}-\d\d-\d\d$", d1) and re.match(r"^\d{4}-\d\d-\d\d$", d2)):
+                raise Err("Sana noto'g'ri.")
+            return team(db, d1, d2)
+        if act == "log":
+            d1 = d.get("from") or day(now()); d2 = d.get("to") or d1
+            q = "SELECT l.*, s.name, s.role FROM log l LEFT JOIN staff s ON s.id=l.staff_id WHERE l.ts>=? AND l.ts<?"
+            a = [day_start(d1), day_start(d2) + 86400]
+            if d.get("staff_id"):
+                q += " AND l.staff_id=?"; a.append(int(d["staff_id"]))
+            return db.rows(q + " ORDER BY l.id DESC LIMIT 400", *a)
         if act == "admin_data":
             return {**public_menu(db), "settings": db.get("settings"),
-                    "staff": db.rows("SELECT id,name,role,active FROM staff ORDER BY id"),
+                    "staff": db.rows("SELECT id,name,role,login,stations,phone,active,last_seen,created FROM staff ORDER BY active DESC, id"),
                     "all_tables": db.rows("SELECT * FROM tables_ ORDER BY sort,id")}
         if act == "save_settings":
             s = db.get("settings")
@@ -436,7 +597,7 @@ def handle(db, act, d, token, ip):
                     else:
                         v = str(v)[:300]
                     s[k] = v
-            db.set("settings", s); return True
+            db.set("settings", s); log(db, me, "sozlama", None, "Sozlamalar saqlandi"); db.c.commit(); return True
         if act == "save_cat":
             st = d.get("station") if d.get("station") in STATIONS else "oshxona"
             vals = (str(d.get("uz") or "")[:60], str(d.get("ru") or "")[:60], st, str(d.get("icon") or "qozon")[:20], int(d.get("sort") or 0))
@@ -476,38 +637,77 @@ def handle(db, act, d, token, ip):
                     str(d.get("dru") or "")[:160], price, str(d.get("unit") or "porsiya")[:20], str(d.get("tags") or "")[:40],
                     img, 1 if d.get("available", True) else 0, int(d.get("sort") or 0))
             if d.get("id"):
+                old = db.one("SELECT price FROM products WHERE id=?", int(d["id"]))
                 db.c.execute("UPDATE products SET cat_id=?,uz=?,ru=?,duz=?,dru=?,price=?,unit=?,tags=?,img=?,available=?,sort=? WHERE id=?",
                              vals + (int(d["id"]),))
+                log(db, me, "menyu", None, "%s tahrirlandi%s" % (vals[1], (", narx %s → %s" % (old["price"], price)) if old and old["price"] != price else ""))
             else:
                 db.c.execute("INSERT INTO products(cat_id,uz,ru,duz,dru,price,unit,tags,img,available,sort) VALUES(?,?,?,?,?,?,?,?,?,?,?)", vals)
+                log(db, me, "menyu", None, "Yangi taom: %s, %s so'm" % (vals[1], price))
             db.c.commit(); return True
         if act == "toggle_product":
             db.c.execute("UPDATE products SET available=1-available WHERE id=?", (int(d.get("id") or 0),)); db.c.commit(); return True
         if act == "del_product":
-            db.c.execute("DELETE FROM products WHERE id=?", (int(d.get("id") or 0),)); db.c.commit(); return True
+            p = db.one("SELECT uz FROM products WHERE id=?", int(d.get("id") or 0))
+            db.c.execute("DELETE FROM products WHERE id=?", (int(d.get("id") or 0),))
+            if p:
+                log(db, me, "menyu", None, "O'chirildi: " + p["uz"])
+            db.c.commit(); return True
         if act == "save_staff":
             name = str(d.get("name") or "").strip()[:40]
-            r = d.get("role") if d.get("role") in ("admin", "waiter", "kitchen") else "waiter"
-            pin = str(d.get("pin") or "")
+            r = d.get("role") if d.get("role") in ROLES else "waiter"
+            lg = str(d.get("login") or "").strip().lower()
+            pw = str(d.get("password") or "")
+            sid = int(d.get("id") or 0)
+            st = ",".join(x for x in (d.get("stations") or []) if x in STATIONS) if r == "kitchen" else ""
             if not name:
                 raise Err("Ismini yozing.")
-            if pin and not re.match(r"^\d{4,8}$", pin):
-                raise Err("PIN 4-8 ta raqam bo'lsin.")
-            if pin and any(okpin(pin, s["pin"]) for s in db.rows("SELECT id,pin FROM staff") if s["id"] != int(d.get("id") or 0)):
-                raise Err("Bu PIN boshqa xodimda bor. Boshqasini tanlang.")
-            if d.get("id"):
-                sid = int(d["id"])
-                if sid == me and (r != "admin" or not d.get("active", True)):
+            if not LOGIN_RE.match(lg):
+                raise Err("Login 3-20 ta belgi bo'lsin: kichik lotin harflar, raqam, nuqta yoki _ .")
+            if db.one("SELECT id FROM staff WHERE login=? AND id<>?", lg, sid):
+                raise Err("Bu login band. Boshqasini yozing.")
+            if pw and len(pw) < 4:
+                raise Err("Parol kamida 4 ta belgi bo'lsin.")
+            active = 1 if d.get("active", True) else 0
+            if sid:
+                old = db.one("SELECT * FROM staff WHERE id=?", sid)
+                if not old:
+                    raise Err("Ishchi topilmadi.")
+                if sid == me and (r != "admin" or not active):
                     raise Err("O'zingizni egasilikdan chiqara olmaysiz.")
-                db.c.execute("UPDATE staff SET name=?, role=?, active=? WHERE id=?", (name, r, 1 if d.get("active", True) else 0, sid))
-                if pin:
-                    db.c.execute("UPDATE staff SET pin=? WHERE id=?", (hpin(pin), sid))
+                db.c.execute("UPDATE staff SET name=?, role=?, login=?, stations=?, phone=?, active=? WHERE id=?",
+                             (name, r, lg, st, str(d.get("phone") or "")[:20], active, sid))
+                if pw:
+                    db.c.execute("UPDATE staff SET pin=? WHERE id=?", (hpin(pw), sid))
+                if pw or not active or r != old["role"]:
                     db.c.execute("DELETE FROM sessions WHERE staff_id=? AND token<>?", (sid, token))
+                log(db, me, "ishchi", None, "%s tahrirlandi%s%s" % (name, ", yangi parol" if pw else "", "" if active else ", o'chirildi"))
             else:
-                if not pin:
-                    raise Err("Yangi xodimga PIN kod bering.")
-                db.c.execute("INSERT INTO staff(name,role,pin) VALUES(?,?,?)", (name, r, hpin(pin)))
-            db.c.commit(); return True
+                if not pw:
+                    raise Err("Yangi ishchiga parol bering.")
+                cur = db.c.execute("INSERT INTO staff(name,role,pin,login,stations,phone,created) VALUES(?,?,?,?,?,?,?)",
+                                   (name, r, hpin(pw), lg, st, str(d.get("phone") or "")[:20], now()))
+                sid = cur.lastrowid
+                log(db, me, "ishchi", None, "Yangi ishchi: %s (%s)" % (name, lg))
+            db.c.commit(); return {"id": sid}
+        if act == "del_staff":
+            sid = int(d.get("id") or 0)
+            if sid == me:
+                raise Err("O'zingizni o'chira olmaysiz.")
+            s2 = db.one("SELECT * FROM staff WHERE id=?", sid)
+            if not s2:
+                raise Err("Ishchi topilmadi.")
+            if db.one("SELECT id FROM orders WHERE status='open' AND waiter_id=?", sid):
+                raise Err("Bu ofitsiantda ochiq stol bor. Avval stolni boshqasiga biriktiring yoki yoping.")
+            db.c.execute("DELETE FROM sessions WHERE staff_id=?", (sid,))
+            used = db.one("SELECT 1 x FROM orders WHERE waiter_id=? OR closed_by=? UNION SELECT 1 FROM items WHERE by_id=? UNION SELECT 1 FROM log WHERE staff_id=? LIMIT 1", sid, sid, sid, sid)
+            if used:  # tarix saqlanishi uchun butunlay o'chirilmaydi, faqat kira olmaydi
+                db.c.execute("UPDATE staff SET active=0 WHERE id=?", (sid,))
+                log(db, me, "ishchi", None, "%s ishdan bo'shatildi (tarixi saqlandi)" % s2["name"])
+                db.c.commit(); return {"archived": True}
+            db.c.execute("DELETE FROM staff WHERE id=?", (sid,))
+            log(db, me, "ishchi", None, "%s o'chirildi" % s2["name"])
+            db.c.commit(); return {"archived": False}
         if act == "save_tables":
             names = [str(x).strip()[:20] for x in (d.get("names") or []) if str(x).strip()][:200]
             if not names:

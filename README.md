@@ -4,9 +4,15 @@ QR menyu + ofitsiant + oshxona + egasi paneli. Hamma telefonlar bitta serverga u
 
 ## Kim nima qiladi
 - **Mehmon** stoldagi QR kodni skanerlaydi (`/?stol=5`): menyu (o'zbek/rus), taom tanlab buyurtma beradi, ofitsiantni chaqiradi, hisob so'raydi (naqd/karta/Click/Payme), o'z chekini va taomlar holatini ko'radi.
-- **Ofitsiant** (`/ofitsiant`, o'z PIN kodi bilan): hamma stollar rangli ko'rinadi, mehmon buyurtmasini tasdiqlaydi, o'zi taom qo'shadi, tayyor taomni "Keltirildi" qiladi, chegirma, stolni ko'chirish, chek chop etish, to'lov turi va qaytimni hisoblab stolni yopadi. Yangi buyurtma, chaqiruv va tayyor taomda ovoz chiqadi.
-- **Oshxona/mangal** (`/oshxona`): faqat tayyorlanadigan taomlar, Mangal/Oshxona/Bar bo'yicha. "Boshlash" → "Tayyor". 10 va 20 daqiqadan oshgan buyurtma rangi o'zgaradi.
-- **Egasi** (`/admin`): kunlik/haftalik/oylik tushum, cheklar, o'rtacha chek, to'lov turlari, ofitsiantlar savdosi va xizmat haqi, eng ko'p sotilgan taomlar, soatlar bo'yicha grafik, bekor qilingan taomlar, CSV (Excel) yuklab olish; menyu, narx, "tugadi" tugmasi, rasm; stollar va QR kodlarni chop etish; xodimlar va PIN kodlar; xizmat haqi foizi, chegirma chegarasi, Telegram xabarlari.
+- **Ofitsiant** (`/ofitsiant`, o'z logini va paroli bilan): faqat o'z stollari va hali hech kimga biriktirilmagan stollar bilan ishlaydi. Boshqa ofitsiant stoli "Band · ism" bo'lib ko'rinadi, ochib bo'lmaydi. mehmon buyurtmasini tasdiqlaydi, o'zi taom qo'shadi, tayyor taomni "Keltirildi" qiladi, chegirma, stolni ko'chirish, chek chop etish, to'lov turi va qaytimni hisoblab stolni yopadi. Yangi buyurtma, chaqiruv va tayyor taomda ovoz chiqadi.
+- **Oshpaz** (`/oshxona`, o'z logini va paroli bilan): faqat o'z bo'limi taomlarini ko'radi (masalan, mangalchi faqat shashliklarni), narx va pul ko'rinmaydi. "Boshlash" → "Tayyor". 10 va 20 daqiqadan oshgan buyurtma rangi o'zgaradi.
+- **Egasi** (`/admin`): kunlik/haftalik/oylik tushum, cheklar, o'rtacha chek, to'lov turlari, ofitsiantlar savdosi va xizmat haqi, eng ko'p sotilgan taomlar, soatlar bo'yicha grafik, bekor qilingan taomlar, CSV (Excel) yuklab olish; menyu, narx, "tugadi" tugmasi, rasm; stollar va QR kodlarni chop etish; ishchilar; xizmat haqi foizi, chegirma chegarasi, Telegram xabarlari.
+
+## Ishchilar va nazorat (Egasi paneli)
+- **Ishchilar:** yangi ishchi qo'shish (ism, vazifa, oshpaz uchun bo'lim, telefon, login, parol). Saqlangach login va parol bitta oynada chiqadi, ishchiga berasiz. Parolni almashtirish, vaqtincha o'chirish, ishdan bo'shatish (eski cheklarda ismi qoladi). Parol yoki vazifa o'zgarsa, ishchi tizimdan chiqarib yuboriladi.
+- **Ishchilar nazorati:** kim hozir tizimda (yashil nuqta), har bir ofitsiantning hozirgi stollari va summasi, har bir oshpaz hozir nima tayyorlayapti. Tanlangan kun/hafta/oy bo'yicha: ofitsiantlar reytingi (cheklar, savdo, o'rtacha chek, mehmonlar, stollar, keltirgan taomlar, bekor qilganlari), oshpazlar (nechta taom, o'rtacha tayyorlash vaqti), qaysi stolga qaysi ofitsiant necha marta borgani, to'liq faoliyat jurnali (kim qachon kirdi, nima qo'shdi, nima bekor qildi, kimga chegirma qildi, narxni kim o'zgartirdi).
+- **Zal:** band stolni bosib, uni boshqa ofitsiantga biriktirish.
+- **Menyu:** bo'lim va taom qo'shish, nom, narx, tavsif, rasm (masalan shashlik rasmi), "tugadi" tugmasi.
 
 ## Hisob-kitob qoidasi
 Taomlar yig'indisi − chegirma (%) + xizmat haqi (% chegirmadan keyingi summadan). Mehmon yuborgan, ofitsiant hali tasdiqlamagan taom hisobga kirmaydi. Tayyorlanayotgan taomni faqat egasi bekor qila oladi.
@@ -17,9 +23,11 @@ Faqat Python 3.8+ kerak, hech narsa o'rnatilmaydi:
 python3 server.py --port 8080
 ```
 Fayllar bir papkada: `server.py`, `index.html`, `app.js`, `qrcode.js`. Ma'lumotlar `restoran.db` faylida (zaxira uchun shu faylni nusxalang).
-Birinchi PIN kodlar: egasi 1234, ofitsiantlar 1111 va 2222, oshxona 3333. Darhol Egasi paneli > Xodimlar'da o'zgartiring.
+Birinchi loginlar (login / parol): egasi / 1234, jasur / 1111, dilshod / 2222, oshpaz / 3333 (oshxona va bar), mangalchi / 4444 (mangal). Darhol Egasi paneli > Ishchilar'da parollarni o'zgartiring.
+Eski bazadan yangilansa, har bir xodimga ismidan login yasaladi va eski PIN kodi parol bo'lib qoladi.
+Parollar bazada shifrlangan holda (PBKDF2) saqlanadi. 10 daqiqada 8 marta xato kiritilsa, kirish vaqtincha to'xtaydi.
 
 Doim ishlab turishi uchun VPS'da systemd (buyurtma-sayt/README.md dagidek), domen va https uchun nginx + certbot.
 
 ## Namuna sayt (namuna-sayt papkasi)
-Serversiz, GitHub Pages'da ochiladi. Ma'lumot faqat o'sha telefon/brauzerda saqlanadi, shuning uchun faqat ko'rsatish va sinash uchun. Yuqoridagi qora chiziqdan Mehmon / Ofitsiant / Oshxona / Egasi o'rtasida almashtirasiz, "Boshidan" hammasini qaytaradi.
+Serversiz, GitHub Pages'da ochiladi. Ma'lumot faqat o'sha telefon/brauzerda saqlanadi, shuning uchun faqat ko'rsatish va sinash uchun. Yuqoridagi qora chiziqdan Mehmon / Ofitsiant / Oshxona / Egasi o'rtasida almashtirasiz, "Boshidan" hammasini qaytaradi. "Chiqish" bosilsa, login oynasi chiqadi va boshqa ishchi bo'lib kirib ko'rish mumkin (loginlar o'sha oynada yozilgan).

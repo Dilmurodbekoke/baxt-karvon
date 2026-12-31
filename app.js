@@ -49,7 +49,7 @@ const LOGO='<svg class="logo" viewBox="0 0 60 60" aria-hidden="true"><circle cx=
 const ST={pending:"Tasdiq kutmoqda",new:"Oshxonaga yuborildi",cooking:"Tayyorlanmoqda",ready:"Tayyor",served:"Keltirildi",canceled:"Bekor qilindi"};
 const PAYN={naqd:"Naqd",karta:"Karta",click:"Click",payme:"Payme"};
 const STN={mangal:"Mangal",oshxona:"Oshxona",bar:"Bar"};
-const ROLEN={admin:"Egasi",waiter:"Ofitsiant",kitchen:"Oshxona"};
+const ROLEN={admin:"Egasi",waiter:"Ofitsiant",kitchen:"Oshpaz"};
 
 /* ---------- yo'naltirish ---------- */
 let timer=null, view="";
@@ -61,22 +61,24 @@ function route(){clearInterval(timer);timer=null;view=curView();document.querySe
   if(window.DEMO_AUTH){const a=window.DEMO_AUTH(view);if(a){token=a.token;me=a.staff;}}
   if(!token||!me)return pinScreen();
   const need={ofitsiant:["waiter","admin"],oshxona:["kitchen","admin"],admin:["admin"]}[view];
-  if(!need.includes(me.role)){app.innerHTML=staffTop()+'<div class="wrap"><div class="empty">Bu bo\'lim '+esc(ROLEN[me.role])+' uchun emas. <br><br><button class="btn" id="lo2">Boshqa PIN bilan kirish</button></div></div>';
+  if(!need.includes(me.role)){app.innerHTML=staffTop()+'<div class="wrap"><div class="empty">Bu bo\'lim '+esc(ROLEN[me.role])+' uchun emas. <br><br><button class="btn" id="lo2">Boshqa login bilan kirish</button></div></div>';
     $("#lo2").onclick=logout;bindTop();return;}
   if(view==="ofitsiant")return Waiter.start();if(view==="oshxona")return Kitchen.start();return Admin.start();}
 window.addEventListener("hashchange",route);
-async function logout(){try{await api("logout");}catch(e){}token="";me=null;ls.set("bk_token","");ls.set("bk_me",null);route();}
+async function logout(){if(window.DEMO_LOGOUT)window.DEMO_LOGOUT();try{await api("logout");}catch(e){}token="";me=null;ls.set("bk_token","");ls.set("bk_me",null);route();}
 function staffTop(title){const T={ofitsiant:"Ofitsiant",oshxona:"Oshxona",admin:"Egasi paneli"}[view]||"";
   return '<div class="s-top">'+LOGO+'<div><b>'+esc(MENU&&MENU.settings?MENU.settings.name:"Baxt Karvon")+'</b><div style="font-size:12px;opacity:.75">'+esc(title||T)+'</div></div><div class="who">'+(me?esc(me.name)+'<br><small>'+esc(ROLEN[me.role])+'</small>':'')+'</div>'+(me?'<button id="lo">Chiqish</button>':'')+'</div>';}
 function bindTop(){const b=$("#lo");if(b)b.onclick=logout;}
-function pinScreen(){let pin="";
-  app.innerHTML=staffTop("Kirish")+'<div class="wrap"><div class="pin"><h2>PIN kodni kiriting</h2><p class="mut" style="margin-top:6px">'+esc({ofitsiant:"Ofitsiant",oshxona:"Oshxona",admin:"Egasi"}[view])+' paneli</p><div class="dots" id="dots"></div><div class="pad" id="pad"></div></div></div>';
-  const keys=["1","2","3","4","5","6","7","8","9","⌫","0","OK"];
-  $("#pad").innerHTML=keys.map(k=>'<button data-k="'+k+'"'+(k==="OK"?' style="background:var(--dk);color:#fff;font-size:18px"':'')+'>'+k+'</button>').join("");
-  const draw=()=>{$("#dots").innerHTML=Array.from({length:Math.max(4,pin.length)},(_,i)=>'<i class="'+(i<pin.length?"f":"")+'"></i>').join("");};draw();
-  const go=async()=>{if(pin.length<4)return;try{const r=await api("login",{pin});token=r.token;me=r.staff;ls.set("bk_token",token);ls.set("bk_me",me);route();}catch(e){toast(e.message,true);pin="";draw();}};
-  $("#pad").onclick=e=>{const b=e.target.closest("button");if(!b)return;const k=b.dataset.k;if(k==="⌫")pin=pin.slice(0,-1);else if(k==="OK")return go();else if(pin.length<8)pin+=k;draw();if(pin.length===8)go();};
-  document.onkeydown=e=>{if(curView()==="mehmon"||!$("#pad"))return;if(/^\d$/.test(e.key)&&pin.length<8){pin+=e.key;draw();}else if(e.key==="Backspace"){pin=pin.slice(0,-1);draw();}else if(e.key==="Enter")go();};}
+function pinScreen(){const last=ls.get("bk_login","");
+  app.innerHTML=staffTop("Kirish")+'<div class="wrap"><form class="pin login" id="lf" autocomplete="on"><h2>Ishchi kirishi</h2><p class="mut" style="margin:6px 0 14px">'+esc({ofitsiant:"Ofitsiant",oshxona:"Oshxona",admin:"Egasi"}[view])+' paneli. Login va parolni egasidan oling.</p>'+
+   '<label class="f" for="lu">Login</label><input id="lu" name="username" autocomplete="username" autocapitalize="none" spellcheck="false" value="'+esc(last)+'" placeholder="masalan: jasur" required>'+
+   '<label class="f" for="lp">Parol</label><div class="pw"><input id="lp" name="password" type="password" autocomplete="current-password" required placeholder="••••"><button type="button" id="eye" aria-label="Parolni ko‘rsatish">👁</button></div>'+
+   '<button class="btn w" id="lgo" style="margin-top:16px">Kirish</button>'+(window.DEMO_HINT?'<p class="mut" style="font-size:12.5px;margin-top:12px;text-align:center">'+esc(window.DEMO_HINT)+'</p>':'')+'</form></div>';
+  (last?$("#lp"):$("#lu")).focus();
+  $("#eye").onclick=()=>{const i=$("#lp");i.type=i.type==="password"?"text":"password";};
+  $("#lf").onsubmit=async e=>{e.preventDefault();const b=$("#lgo");b.disabled=true;const login=$("#lu").value.trim().toLowerCase();
+   try{const r=await api("login",{login,password:$("#lp").value});token=r.token;me=r.staff;ls.set("bk_token",token);ls.set("bk_me",me);ls.set("bk_login",login);route();}
+   catch(err){toast(err.message,true);b.disabled=false;$("#lp").value="";$("#lp").focus();}};}
 
 /* ---------- menyu ma'lumotlari ---------- */
 let MENU=null;
@@ -190,7 +192,7 @@ document.addEventListener("click",e=>{if(view!=="mehmon")return;const b=e.target
 const Waiter={S:null,filter:ls.get("bk_wf","all"),open:null,seen:null,
  async start(){await loadMenu().catch(()=>{});app.innerHTML=staffTop()+'<div class="wrap"><div class="alerts" id="alerts"></div><div class="filters" id="wf"></div><div class="tables" id="tbls"></div></div>';bindTop();
   $("#wf").onclick=e=>{const b=e.target.closest("button");if(!b)return;this.filter=b.dataset.f;ls.set("bk_wf",this.filter);this.render();};
-  $("#tbls").onclick=e=>{const b=e.target.closest(".tbl");if(b)this.openTable(+b.dataset.t);};
+  $("#tbls").onclick=e=>{const b=e.target.closest(".tbl");if(!b)return;if(b.dataset.other)return toast("Bu stolga "+b.dataset.other+" xizmat qilyapti",true);this.openTable(+b.dataset.t);};
   $("#alerts").onclick=async e=>{const b=e.target.closest("[data-call]");if(b){await act("call_done",{id:+b.dataset.call});this.poll();return;}
    const t=e.target.closest("[data-open]");if(t)this.openTable(+t.dataset.open);};
   await this.poll();timer=setInterval(()=>this.poll(),4000);},
@@ -199,6 +201,7 @@ const Waiter={S:null,filter:ls.get("bk_wf","all"),open:null,seen:null,
   if(this.seen&&sig.some(x=>!this.seen.has(x)))beep(2);this.seen=new Set(sig);
   if(curView()!=="ofitsiant")return;this.render();if(this.open)this.renderTable();},
  orderOf(tid){return this.S.orders.find(o=>o.table_id===tid);},
+ otherOf(tid){return (this.S.others||[]).find(o=>o.table_id===tid);},
  render(){const S=this.S,myId=me.id;
   const al=[];
   S.calls.forEach(c=>al.push('<div class="alert '+(c.kind==="bill"?"bill":"")+'"><span style="font-size:22px">'+(c.kind==="bill"?"🧾":"🔔")+'</span><div class="sp"><b>Stol '+esc(c.table_name)+'</b><div class="mut" style="font-size:13px">'+(c.kind==="bill"?"Hisob so‘radi"+(c.pay?" · "+PAYN[c.pay]:""):"Ofitsiantni chaqiryapti")+' · '+mins(c.created)+' daq oldin</div></div><button class="btn sm" data-open="'+c.table_id+'">Ochish</button><button class="btn sm light" data-call="'+c.id+'">Bajarildi</button></div>'));
@@ -206,9 +209,10 @@ const Waiter={S:null,filter:ls.get("bk_wf","all"),open:null,seen:null,
    if(p)al.push('<div class="alert pend"><span style="font-size:22px">📲</span><div class="sp"><b>Stol '+esc(o.table)+'</b><div class="mut" style="font-size:13px">Mehmon '+p+' ta taom buyurtma qildi, tasdiqlang</div></div><button class="btn sm" data-open="'+o.table_id+'">Ko‘rish</button></div>');
    if(r)al.push('<div class="alert ready"><span style="font-size:22px">✅</span><div class="sp"><b>Stol '+esc(o.table)+'</b><div class="mut" style="font-size:13px">'+r+' ta taom tayyor, olib boring</div></div><button class="btn sm ok" data-open="'+o.table_id+'">Ochish</button></div>');});
   $("#alerts").innerHTML=al.join("");
-  const busy=S.orders.length,mine=S.orders.filter(o=>o.waiter_id===myId).length;
+  const busy=S.orders.length+(S.others||[]).length,mine=S.orders.filter(o=>o.waiter_id===myId).length;
   $("#wf").innerHTML=[["all","Hammasi ("+MENU.tables.length+")"],["mine","Mening stollarim ("+mine+")"],["busy","Band ("+busy+")"],["free","Bo‘sh ("+(MENU.tables.length-busy)+")"]].map(([k,n])=>'<button data-f="'+k+'" class="'+(this.filter===k?"on":"")+'">'+n+'</button>').join("");
-  $("#tbls").innerHTML=MENU.tables.map(t=>{const o=this.orderOf(t.id);
+  $("#tbls").innerHTML=MENU.tables.map(t=>{const o=this.orderOf(t.id),ot=this.otherOf(t.id);
+   if(ot){if(this.filter==="mine"||this.filter==="free")return"";return '<button class="tbl other" data-other="'+esc(ot.waiter)+'"><span class="n">'+esc(t.name)+'</span><small>Band · '+esc(ot.waiter)+'</small></button>';}
    if(this.filter==="mine"&&!(o&&o.waiter_id===myId))return"";if(this.filter==="busy"&&!o)return"";if(this.filter==="free"&&o)return"";
    const call=S.calls.some(c=>c.table_id===t.id),pend=o&&o.items.some(i=>i.status==="pending"),rdy=o&&o.items.some(i=>i.status==="ready");
    const cls="tbl"+(o?" busy":"")+(call||pend?" att":rdy?" rdy":"");
@@ -297,9 +301,9 @@ const Kitchen={S:null,st:ls.get("bk_ks","all"),seen:null,
   await this.poll();timer=setInterval(()=>this.poll(),4000);},
  async poll(){try{this.S=await api("state");}catch(e){return;}const ids=[];this.S.orders.forEach(o=>o.items.forEach(i=>{if(i.status==="new")ids.push(i.id);}));
   if(this.seen&&ids.some(x=>!this.seen.has(x)))beep(3);this.seen=new Set(ids);if(curView()==="oshxona")this.render();},
- render(){const S=this.S,f=i=>this.st==="all"||i.station===this.st;
+ render(){const S=this.S,my=(S.me&&S.me.stations)||["mangal","oshxona","bar"];if(this.st!=="all"&&!my.includes(this.st))this.st="all";const f=i=>this.st==="all"||i.station===this.st;
   const cnt=k=>S.orders.reduce((a,o)=>a+o.items.filter(i=>(k==="all"||i.station===k)&&(i.status==="new"||i.status==="cooking")).length,0);
-  $("#kf").innerHTML=[["all","Hammasi"],["mangal","Mangal"],["oshxona","Oshxona"],["bar","Bar"]].map(([k,n])=>'<button data-s="'+k+'" class="'+(this.st===k?"on":"")+'">'+n+' ('+cnt(k)+')</button>').join("");
+  $("#kf").innerHTML=(my.length>1?[["all","Hammasi"]]:[]).concat(my.map(k=>[k,STN[k]])).map(([k,n])=>'<button data-s="'+k+'" class="'+(this.st===k?"on":"")+'">'+n+' ('+cnt(k)+')</button>').join("");
   const cards=S.orders.map(o=>{const its=o.items.filter(i=>f(i)&&(i.status==="new"||i.status==="cooking"||(i.status==="ready"&&mins(i.updated)<10)));
    if(!its.some(i=>i.status!=="ready"))return null;const old=Math.min(...its.filter(i=>i.status!=="ready").map(i=>i.created));return {o,its,old};}).filter(Boolean).sort((a,b)=>a.old-b.old);
   $("#kg").innerHTML=cards.map(({o,its,old})=>{const m=mins(old);
@@ -314,7 +318,7 @@ const Admin={tab:ls.get("bk_at","bugun"),D:null,from:today(),to:today(),R:null,
   $("#at").onclick=e=>{const b=e.target.closest("button");if(!b)return;this.tab=b.dataset.t;ls.set("bk_at",this.tab);this.show();};
   await this.load();this.show();},
  async load(){this.D=await act("admin_data");MENU={settings:this.D.settings,cats:this.D.cats,products:this.D.products,tables:this.D.tables};},
- show(){$("#at").innerHTML=[["bugun","Hisobot"],["zal","Zal"],["menyu","Menyu"],["stol","Stollar va QR"],["xodim","Xodimlar"],["sozlama","Sozlamalar"]].map(([k,n])=>'<button data-t="'+k+'" class="'+(this.tab===k?"on":"")+'">'+n+'</button>').join("");
+ show(){$("#at").innerHTML=[["bugun","Hisobot"],["zal","Zal"],["nazorat","Ishchilar nazorati"],["xodim","Ishchilar"],["menyu","Menyu"],["stol","Stollar va QR"],["sozlama","Sozlamalar"]].map(([k,n])=>'<button data-t="'+k+'" class="'+(this.tab===k?"on":"")+'">'+n+'</button>').join("");
   clearInterval(timer);timer=null;$("#ac").onclick=null;this[this.tab]();},
  /* --- hisobot --- */
  async bugun(){const c=$("#ac");
@@ -345,8 +349,50 @@ const Admin={tab:ls.get("bk_at","bugun"),D:null,from:today(),to:today(),R:null,
  zal(){$("#ac").innerHTML='<div class="row" style="margin-bottom:12px"><a class="btn" href="'+link("ofitsiant")+'">Ofitsiant paneli</a><a class="btn light" href="'+link("oshxona")+'">Oshxona ekrani</a><a class="btn light" href="'+link("")+'" target="_blank" rel="noopener">Mehmon menyusi</a></div><div id="zl"></div>';
   const draw=async()=>{try{const S=await api("state");const sum=S.orders.reduce((a,o)=>a+o.total,0);
    $("#zl").innerHTML='<div class="kpis"><div class="kpi main"><small>Ochiq stollar</small><b>'+S.orders.length+' / '+MENU.tables.length+'</b></div><div class="kpi"><small>Ochiq cheklar summasi</small><b>'+fmt(sum)+'</b></div><div class="kpi"><small>Chaqiruvlar</small><b>'+S.calls.length+'</b></div></div>'+
-    '<div class="tables">'+MENU.tables.map(t=>{const o=S.orders.find(x=>x.table_id===t.id);return '<div class="tbl'+(o?" busy":"")+'"><span class="n">'+esc(t.name)+'</span>'+(o?'<span class="money">'+fmt(o.total)+'</span><small>'+esc(o.waiter||"—")+' · '+mins(o.opened)+' daq · '+o.items.filter(i=>i.status!=="canceled").length+' taom</small>':'<small>Bo‘sh</small>')+'</div>';}).join("")+'</div>';}catch(e){}};
-  draw();timer=setInterval(draw,6000);},
+    '<p class="mut" style="font-size:13px;margin:4px 0 8px">Band stolni bossangiz, uni boshqa ofitsiantga biriktira olasiz.</p><div class="tables">'+MENU.tables.map(t=>{const o=S.orders.find(x=>x.table_id===t.id);return '<div class="tbl'+(o?" busy":"")+'"'+(o?' data-zo="'+o.id+'" role="button" tabindex="0"':'')+'><span class="n">'+esc(t.name)+'</span>'+(o?'<span class="money">'+fmt(o.total)+'</span><small>'+esc(o.waiter||"—")+' · '+mins(o.opened)+' daq · '+o.items.filter(i=>i.status!=="canceled").length+' taom</small>':'<small>Bo‘sh</small>')+'</div>';}).join("")+'</div>';}catch(e){}};
+  draw();timer=setInterval(draw,6000);
+  $("#zl").onclick=async e=>{const b=e.target.closest("[data-zo]");if(!b)return;const S=await api("state"),o=S.orders.find(x=>x.id===+b.dataset.zo);if(!o)return;
+   const ws=this.D.staff.filter(x=>x.active&&(x.role==="waiter"||x.role==="admin"));
+   const sh=sheet('<div class="row"><h2 class="sp">Stol '+esc(o.table)+'</h2><button class="x" data-close>×</button></div><p class="mut">Hozir: '+esc(o.waiter||"hech kim biriktirilmagan")+' · '+fmt(o.total)+' so‘m · '+mins(o.opened)+' daq</p>'+
+    '<div style="margin-top:8px">'+o.items.filter(i=>i.status!=="canceled").map(i=>'<div class="line"><span class="sp">'+esc(i.name)+' × '+i.qty+'</span><span class="chip '+i.status+'">'+ST[i.status]+'</span></div>').join("")+'</div>'+
+    '<label class="f">Qaysi ofitsiant xizmat qilsin?</label><div class="row">'+ws.map(w=>'<button class="btn '+(w.id===o.waiter_id?"":"light")+'" data-w="'+w.id+'" style="flex:1 1 40%">'+esc(w.name)+'</button>').join("")+'</div>');
+   sh.el.addEventListener("click",async ev=>{const w=ev.target.closest("[data-w]");if(!w)return;try{await act("order_set",{order_id:o.id,waiter_id:+w.dataset.w},"Biriktirildi");sh.close();draw();}catch(err){}});};},
+ /* --- ishchilar nazorati --- */
+ async nazorat(){const c=$("#ac");this.nf=this.nf||today();this.nt=this.nt||today();
+  c.innerHTML='<div class="row" style="margin-bottom:12px"><div class="filters" id="nper" style="margin:0">'+[["d","Bugun"],["y","Kecha"],["w","7 kun"],["m","Shu oy"]].map(([k,n])=>'<button data-p="'+k+'">'+n+'</button>').join("")+'</div><input type="date" id="n1" value="'+this.nf+'" style="width:auto"><input type="date" id="n2" value="'+this.nt+'" style="width:auto"></div><div id="nz"><div class="empty">Yuklanmoqda...</div></div>';
+  $("#nper").onclick=e=>{const b=e.target.closest("button");if(!b)return;const t=Math.floor(Date.now()/1000),D=86400,p=b.dataset.p;
+   if(p==="d")this.nf=this.nt=today();if(p==="y")this.nf=this.nt=dstr(t-D);if(p==="w"){this.nf=dstr(t-6*D);this.nt=today();}if(p==="m"){this.nt=today();this.nf=today().slice(0,8)+"01";}
+   $("#n1").value=this.nf;$("#n2").value=this.nt;this.nzDraw();};
+  $("#n1").onchange=$("#n2").onchange=()=>{this.nf=$("#n1").value||today();this.nt=$("#n2").value||this.nf;if(this.nt<this.nf)[this.nf,this.nt]=[this.nt,this.nf];this.nzDraw();};
+  $("#nz").onclick=e=>{const b=e.target.closest("[data-lw]");if(b){this.lw=+b.dataset.lw||0;this.nzLog();}};
+  $("#nz").onchange=e=>{if(e.target.id==="lw"){this.lw=+e.target.value||0;this.logAll=false;this.nzLog();}};
+  await this.nzDraw();timer=setInterval(()=>{if(this.tab==="nazorat")this.nzDraw(true);},20000);},
+ async nzDraw(quiet){let T;try{T=await api("team",{from:this.nf,to:this.nt});}catch(e){if(!quiet)toast(e.message,true);return;}
+  const ago=t=>{if(!t)return "hali kirmagan";const m=mins(t);return m<2?"hozir":m<60?m+" daq oldin":m<1440?Math.floor(m/60)+" soat oldin":dstr(t);};
+  const W=T.staff.filter(s=>s.role==="waiter"&&s.active),K=T.staff.filter(s=>s.role==="kitchen"&&s.active),mxS=Math.max(1,...W.map(s=>s.sum)),mxK=Math.max(1,...K.map(s=>s.cooked));
+  const per=this.nf===this.nt?this.nf:this.nf+" — "+this.nt;
+  const live=T.staff.filter(s=>s.active).map(s=>{let doing="";
+   if(s.role==="waiter")doing=s.now_tables.length?s.now_tables.map(t=>'<span class="chip new" style="margin:2px">Stol '+esc(t.table)+' · '+fmt(t.total)+(t.ready?' · '+t.ready+' tayyor':'')+'</span>').join(""):'<span class="mut">Ochiq stoli yo‘q</span>';
+   else if(s.role==="kitchen")doing=s.now_cooking.length?s.now_cooking.map(i=>'<span class="chip cooking" style="margin:2px">'+esc(i.name)+' ×'+i.qty+' · stol '+esc(i.table_name)+' · '+mins(i.cook_at)+' daq</span>').join(""):'<span class="mut">Hozir taom tayyorlamayapti</span>';
+   else doing='<span class="mut">Boshqaruv</span>';
+   return '<div class="wk"><div class="row" style="gap:8px"><i class="dot'+(s.online?" on":"")+'" title="'+(s.online?"Hozir tizimda":"Tizimda emas")+'"></i><b>'+esc(s.name)+'</b><small class="mut">'+ROLEN[s.role]+(s.role==="kitchen"?' · '+esc((s.stations||"mangal,oshxona,bar").split(",").map(x=>STN[x]).join(", ")):'')+'</small><span class="sp"></span><small class="mut">'+ago(s.last_seen)+'</small></div>'+
+    '<div style="margin-top:6px">'+doing+'</div>'+(s.last_action?'<div class="mut" style="font-size:12px;margin-top:4px">Oxirgi ish: '+esc(s.last_action.act==="kirdi"?"tizimga kirdi":s.last_action.act==="chiqdi"?"tizimdan chiqdi":s.last_action.detail||s.last_action.act)+' · '+hm(s.last_action.ts)+'</div>':'')+'</div>';}).join("");
+  const tnames=Object.keys(T.tables).sort((a,b)=>(+a||1e9)-(+b||1e9)||a.localeCompare(b)),wcols=W.filter(w=>tnames.some(t=>T.tables[t][w.id]));
+  $("#nz").innerHTML=(T.unassigned?'<div class="alert pend"><span style="font-size:22px">⚠️</span><div class="sp"><b>'+T.unassigned+' ta stolga ofitsiant biriktirilmagan</b><div class="mut" style="font-size:13px">"Zal" bo‘limida stolni bosib, ofitsiant biriktiring.</div></div></div>':'')+
+   '<div class="panel"><h3>Hozir kim nima qilyapti</h3><div class="wks">'+live+'</div></div>'+
+   '<div class="cols"><div class="panel"><h3>Ofitsiantlar · '+esc(per)+'</h3><div class="scroll"><table class="t"><tr><th>Ism</th><th class="r">Cheklar</th><th class="r">Savdo</th><th class="r">O‘rtacha</th><th class="r">Mehmon</th><th class="r">Stollar</th><th class="r">Keltirdi</th><th class="r">Bekor</th></tr>'+
+    (W.sort((a,b)=>b.sum-a.sum).map((s,i)=>'<tr><td>'+(i===0&&s.sum?'🏆 ':'')+'<b>'+esc(s.name)+'</b><div class="mini"><i style="width:'+(s.sum/mxS*100)+'%"></i></div></td><td class="r">'+s.cheks+'</td><td class="r money">'+fmt(s.sum)+'</td><td class="r">'+fmt(s.avg)+'</td><td class="r">'+s.guests+'</td><td class="r">'+s.tables_served+'</td><td class="r">'+s.served+'</td><td class="r"'+(s.cancels?' style="color:var(--bad)"':'')+'>'+s.cancels+'</td></tr>').join("")||'<tr><td colspan="8" class="mut">Ofitsiant yo‘q</td></tr>')+'</table></div></div>'+
+   '<div class="panel"><h3>Oshpazlar · '+esc(per)+'</h3><div class="scroll"><table class="t"><tr><th>Ism</th><th>Bo‘lim</th><th class="r">Tayyorladi</th><th class="r">O‘rtacha vaqt</th></tr>'+
+    (K.sort((a,b)=>b.cooked-a.cooked).map(s=>'<tr><td><b>'+esc(s.name)+'</b><div class="mini"><i style="width:'+(s.cooked/mxK*100)+'%;background:var(--ac)"></i></div></td><td>'+esc((s.stations||"mangal,oshxona,bar").split(",").map(x=>STN[x]).join(", "))+'</td><td class="r">'+s.cooked+' ta</td><td class="r">'+(s.cooked?s.avg_cook+' daq':'—')+'</td></tr>').join("")||'<tr><td colspan="4" class="mut">Oshpaz yo‘q</td></tr>')+'</table></div></div></div>'+
+   '<div class="panel"><h3>Qaysi stolga qaysi ofitsiant borgan (yopilgan cheklar soni)</h3>'+(tnames.length&&wcols.length?'<div class="scroll"><table class="t"><tr><th>Stol</th>'+wcols.map(w=>'<th class="r">'+esc(w.name)+'</th>').join("")+'</tr>'+
+    tnames.map(t=>'<tr><td>Stol '+esc(t)+'</td>'+wcols.map(w=>{const n=T.tables[t][w.id]||0;return '<td class="r">'+(n?'<b>'+n+'</b>':'<span class="mut">·</span>')+'</td>';}).join("")+'</tr>').join("")+'</table></div>':'<div class="mut">Bu davrda yopilgan chek yo‘q</div>')+'</div>'+
+   '<div class="panel"><div class="row"><h3 class="sp" style="margin:0">Faoliyat jurnali</h3><select id="lw" style="width:auto"><option value="0">Hamma ishchilar</option>'+T.staff.map(s=>'<option value="'+s.id+'"'+(this.lw===s.id?" selected":"")+'>'+esc(s.name)+'</option>').join("")+'</select></div><div id="lg" style="margin-top:8px"></div></div>';
+  this.nzLog();},
+ async nzLog(){let L;try{L=await api("log",{from:this.nf,to:this.nt,staff_id:this.lw||0});}catch(e){return;}const box=$("#lg");if(!box)return;
+  const IC={kirdi:"🔑",chiqdi:"🚪",buyurtma:"📝",tasdiqladi:"✔️",boshladi:"🔥",tayyor:"✅",keltirdi:"🍽",bekor:"✖️",yopdi:"💰",chegirma:"🏷",biriktirdi:"👤","ko'chirdi":"↔️",chaqiruv:"🔔",menyu:"📋",ishchi:"🧑‍💼",sozlama:"⚙️"};
+  const all=L.length,show=this.logAll?L:L.slice(0,40);
+  box.innerHTML=L.length?'<div class="logl">'+show.map(l=>'<div><span class="tm">'+(this.nf===this.nt?"":dstr(l.ts).slice(5)+" ")+hm(l.ts)+'</span><span>'+(IC[l.act]||"•")+'</span><b>'+esc(l.name||"—")+'</b><span class="sp">'+esc(l.act==="kirdi"?"tizimga kirdi":l.act==="chiqdi"?"tizimdan chiqdi":l.detail||l.act)+'</span></div>').join("")+'</div>'+(all>show.length?'<button class="btn light w" id="lmore" style="margin-top:10px">Yana ko‘rsatish ('+(all-show.length)+' ta)</button>':''):'<div class="mut">Bu davrda yozuv yo‘q</div>';
+  const mb=$("#lmore");if(mb)mb.onclick=()=>{this.logAll=true;this.nzLog();};},
  /* --- menyu --- */
  menyu(){const D=this.D;$("#ac").innerHTML='<div class="row" style="margin-bottom:10px"><button class="btn ac" id="np">+ Yangi taom</button><button class="btn light" id="nc">+ Yangi bo‘lim</button></div>'+
   D.cats.map(c=>'<div class="panel"><div class="row"><h3 class="sp" style="margin:0">'+esc(c.uz)+' <small class="mut" style="font:600 12px Manrope">'+esc(c.ru)+' · '+STN[c.station]+'</small></h3><button class="btn sm light" data-ec="'+c.id+'">Tahrirlash</button></div><div class="plist">'+
@@ -391,17 +437,37 @@ const Admin={tab:ls.get("bk_at","bugun"),D:null,from:today(),to:today(),R:null,
   $("#tgen").onclick=()=>{const n=Math.min(200,Math.max(1,+$("#tc").value||0));if(n)$("#tn").value=Array.from({length:n},(_,i)=>i+1).join("\n");};
   $("#tsave").onclick=async()=>{try{await act("save_tables",{names:$("#tn").value.split("\n")},"Saqlandi");await this.load();this.stol();}catch(e){}};
   $("#qp").onclick=()=>{$("#printQR").innerHTML='<div class="qcards">'+cards()+'</div>';document.body.classList.add("printqr");setTimeout(()=>{window.print();document.body.classList.remove("printqr");},60);};},
- /* --- xodimlar --- */
- xodim(){const D=this.D;$("#ac").innerHTML='<div class="panel"><div class="row"><h3 class="sp" style="margin:0">Xodimlar</h3><button class="btn ac sm" id="ns">+ Xodim qo‘shish</button></div><div class="scroll"><table class="t" style="margin-top:8px"><tr><th>Ism</th><th>Vazifa</th><th>Holat</th><th></th></tr>'+
-   D.staff.map(s=>'<tr><td><b>'+esc(s.name)+'</b></td><td>'+ROLEN[s.role]+'</td><td>'+(s.active?'<span class="chip ready">Ishlaydi</span>':'<span class="chip served">O‘chirilgan</span>')+'</td><td class="r"><button class="btn sm light" data-es="'+s.id+'">Tahrirlash</button></td></tr>').join("")+'</table></div>'+
-   '<p class="mut" style="font-size:13px;margin-top:10px">Har bir xodim o‘z PIN kodi bilan kiradi. Ofitsiant stollar va cheklarni, oshxona faqat taomlarni ko‘radi, egasi hammasini boshqaradi.</p></div>';
+ /* --- ishchilar --- */
+ xodim(){const D=this.D,ago=t=>!t?"hali kirmagan":mins(t)<2?"hozir tizimda":mins(t)<60?mins(t)+" daq oldin":mins(t)<1440?Math.floor(mins(t)/60)+" soat oldin":dstr(t);
+  const grp=(r,title)=>{const L=D.staff.filter(s=>s.role===r);return '<h3 style="margin:14px 0 6px">'+title+' ('+L.filter(x=>x.active).length+')</h3>'+(L.map(s=>'<div class="wk'+(s.active?"":" off")+'"><div class="row" style="gap:8px"><i class="dot'+(s.active&&mins(s.last_seen)<2&&s.last_seen?" on":"")+'"></i><b>'+esc(s.name)+'</b><small class="mut">login: <b>'+esc(s.login)+'</b></small>'+(s.active?'':'<span class="chip served">ishlamaydi</span>')+'<span class="sp"></span><button class="btn sm light" data-es="'+s.id+'">Tahrirlash</button></div>'+
+   '<div class="mut" style="font-size:12.5px;margin-top:4px">'+(r==="kitchen"?'Bo‘lim: '+esc((s.stations||"mangal,oshxona,bar").split(",").map(x=>STN[x]).join(", "))+' · ':'')+(s.phone?esc(s.phone)+' · ':'')+'Oxirgi kirish: '+ago(s.last_seen)+'</div></div>').join("")||'<div class="mut">Hali yo‘q</div>');};
+  $("#ac").innerHTML='<div class="panel"><div class="row"><h3 class="sp" style="margin:0">Ishchilar</h3><button class="btn ac" id="ns">+ Yangi ishchi</button></div>'+
+   '<p class="mut" style="font-size:13px;margin-top:6px">Har bir ishchi o‘z logini va paroli bilan kiradi. Ofitsiant faqat o‘z stollarini, oshpaz faqat o‘z bo‘limi taomlarini ko‘radi. Siz hammasini ko‘rasiz va boshqarasiz.</p>'+
+   grp("waiter","Ofitsiantlar")+grp("kitchen","Oshpazlar")+grp("admin","Egalari")+'</div>';
   $("#ns").onclick=()=>this.editS({active:1,role:"waiter"});$("#ac").onclick=e=>{const b=e.target.closest("[data-es]");if(b)this.editS(D.staff.find(s=>s.id===+b.dataset.es));};},
- editS(st){const s=sheet('<div class="row"><h2 class="sp">'+(st.id?"Xodimni tahrirlash":"Yangi xodim")+'</h2><button class="x" data-close>×</button></div><label class="f">Ismi</label><input id="sn" value="'+esc(st.name||"")+'">'+
-   '<label class="f">Vazifasi</label><select id="sr">'+Object.keys(ROLEN).map(k=>'<option value="'+k+'"'+(st.role===k?" selected":"")+'>'+ROLEN[k]+'</option>').join("")+'</select>'+
-   '<label class="f">PIN kod (4-8 raqam)'+(st.id?", o‘zgartirmasangiz bo‘sh qoldiring":"")+'</label><input id="sp" inputmode="numeric" maxlength="8" autocomplete="off">'+
-   '<label class="f" style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="sa" style="width:auto"'+(st.active?" checked":"")+'> Ishlaydi</label><button class="btn w" id="ssave" style="margin-top:14px">Saqlash</button>');
-  s.el.addEventListener("click",async e=>{if(e.target.id!=="ssave")return;const v=id=>s.el.querySelector(id).value;
-   try{await act("save_staff",{id:st.id,name:v("#sn"),role:v("#sr"),pin:v("#sp"),active:s.el.querySelector("#sa").checked},"Saqlandi");s.close();await this.load();this.xodim();}catch(err){}});},
+ editS(st){const sts=(st.stations||"").split(",").filter(Boolean),gen=()=>String(Math.floor(1000+Math.random()*9000));
+  const s=sheet('<div class="row"><h2 class="sp">'+(st.id?esc(st.name):"Yangi ishchi")+'</h2><button class="x" data-close>×</button></div>'+
+   '<label class="f">Ismi</label><input id="sn" value="'+esc(st.name||"")+'" placeholder="Masalan: Aziz">'+
+   '<label class="f">Vazifasi</label><div class="row" id="srs">'+Object.keys(ROLEN).map(k=>'<button type="button" class="btn '+(st.role===k?"":"light")+'" data-r="'+k+'" style="flex:1">'+ROLEN[k]+'</button>').join("")+'</div>'+
+   '<div id="stw"'+(st.role==="kitchen"?'':' class="hide"')+'><label class="f">Qaysi bo‘limda ishlaydi (shu bo‘lim taomlarini ko‘radi)</label><div class="row">'+Object.keys(STN).map(k=>'<label class="chip" style="padding:9px 13px"><input type="checkbox" class="stc" value="'+k+'" style="width:auto"'+(!sts.length||sts.includes(k)?" checked":"")+'> '+STN[k]+'</label>').join("")+'</div></div>'+
+   '<label class="f">Telefon (ixtiyoriy)</label><input id="sph" type="tel" value="'+esc(st.phone||"")+'" placeholder="+998 90 123 45 67">'+
+   '<div class="row"><div class="sp"><label class="f">Login</label><input id="sl" value="'+esc(st.login||"")+'" autocapitalize="none" spellcheck="false" placeholder="aziz" autocomplete="off"></div>'+
+   '<div class="sp"><label class="f">'+(st.id?"Yangi parol (o‘zgartirmasangiz bo‘sh)":"Parol")+'</label><div class="pw"><input id="spw" autocomplete="new-password" placeholder="kamida 4 belgi"><button type="button" id="gen" title="Parol o‘ylab topish">🎲</button></div></div></div>'+
+   '<label class="f" style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="sa" style="width:auto"'+(st.active?" checked":"")+'> Ishlaydi (o‘chirsangiz, tizimga kira olmaydi)</label>'+
+   '<div id="sres"></div><button class="btn w" id="ssave" style="margin-top:14px">Saqlash</button>'+(st.id&&st.id!==me.id?'<button class="btn bad w" id="sdel" style="margin-top:8px">Ishdan bo‘shatish</button>':''));
+  let role=st.role||"waiter";
+  s.el.querySelector("#sn").addEventListener("input",e=>{const l=s.el.querySelector("#sl");if(!st.id&&!l.dataset.touched)l.value=e.target.value.toLowerCase().replace(/[‘’'`ʻʼ]/g,"").replace(/[^a-z0-9]/g,"").slice(0,20);});
+  s.el.querySelector("#sl").addEventListener("input",e=>{e.target.dataset.touched=1;});
+  s.el.addEventListener("click",async e=>{const r=e.target.closest("[data-r]");if(r){role=r.dataset.r;s.el.querySelectorAll("[data-r]").forEach(x=>x.classList.toggle("light",x!==r));s.el.querySelector("#stw").classList.toggle("hide",role!=="kitchen");return;}
+   if(e.target.id==="gen"){s.el.querySelector("#spw").value=gen();return;}
+   const v=id=>s.el.querySelector(id).value;
+   if(e.target.id==="ssave"){const pw=v("#spw"),lg=v("#sl").trim().toLowerCase();
+    try{await act("save_staff",{id:st.id,name:v("#sn"),role,login:lg,password:pw,phone:v("#sph"),stations:[...s.el.querySelectorAll(".stc:checked")].map(x=>x.value),active:s.el.querySelector("#sa").checked},"Saqlandi");
+     await this.load();this.xodim();
+     if(pw){s.set('<div class="row"><h2 class="sp">Kirish ma’lumotlari tayyor</h2><button class="x" data-close>×</button></div><p class="mut">Buni '+esc(v("#sn"))+' ga bering. Parolni keyin faqat siz o‘zgartira olasiz.</p>'+
+      '<div class="cred"><div><small>Manzil</small><b>'+esc((window.DEMO_API?location.href.split("#")[0]:location.origin)+link({waiter:"ofitsiant",kitchen:"oshxona",admin:"admin"}[role]))+'</b></div><div><small>Login</small><b>'+esc(lg)+'</b></div><div><small>Parol</small><b>'+esc(pw)+'</b></div></div><button class="btn w" data-close style="margin-top:14px">Yopish</button>');}
+     else s.close();}catch(err){}}
+   if(e.target.id==="sdel"&&confirm(st.name+" ishdan bo‘shatilsinmi? U tizimga kira olmaydi.")){try{const r2=await act("del_staff",{id:st.id});toast(r2.archived?"Ishdan bo‘shatildi. Eski hisobotlarda ismi qoladi.":"O‘chirildi");s.close();await this.load();this.xodim();}catch(err){}}});},
  /* --- sozlamalar --- */
  sozlama(){const s=this.D.settings,f=(k,l,t)=>'<label class="f">'+l+'</label><input id="s_'+k+'" type="'+(t||"text")+'" value="'+esc(s[k]==null?"":s[k])+'">';
   $("#ac").innerHTML='<div class="cols"><div class="panel"><h3>Restoran</h3>'+f("name","Nomi")+f("about_uz","Qisqa tavsif (o‘zbekcha)")+f("about_ru","Qisqa tavsif (ruscha)")+f("phone","Telefon")+f("address","Manzil")+
