@@ -395,13 +395,38 @@ const Kitchen={S:null,st:ls.get("bk_ks","all"),seen:null,
 };
 
 /* ================= EGASI ================= */
-const Admin={tab:ls.get("bk_at","bugun"),D:null,from:today(),to:today(),R:null,
+const ASEC={bugun:["📊","Hisobot","Tushum, cheklar va eng ko‘p sotilgan taomlar"],zal:["🪑","Zal","Hozir qaysi stol band, kim xizmat qilyapti"],nazorat:["👀","Ishchilar nazorati","Kim nima qilyapti, kim ko‘proq ishlayapti"],menyu:["🍽","Menyu","Taomlar, narxlar, rasmlar va bo‘limlar"],stol:["🔲","Stollar va QR","Stollar ro‘yxati va QR kodlarni chop etish"],xodim:["👥","Ishchilar","Ofitsiant va oshpazlar, login va parollar"],sozlama:["🎨","Ko‘rinish va sozlamalar","Logotip, fon, rang, manzil, xizmat haqi"]};
+const Admin={tab:"home",D:null,from:today(),to:today(),R:null,
  async start(){app.innerHTML=staffTop()+'<div class="wrap"><div class="tabs" id="at"></div><div id="ac"></div></div>';bindTop();
-  $("#at").onclick=e=>{const b=e.target.closest("button");if(!b)return;this.tab=b.dataset.t;ls.set("bk_at",this.tab);this.show();};
+  $("#at").onclick=e=>{const b=e.target.closest("[data-t]");if(!b)return;this.go(b.dataset.t);};
+  if(!this._ps){this._ps=1;window.addEventListener("popstate",()=>{if(view==="admin"&&this.tab!=="home"){this.tab="home";this.show();}});}
   await this.load();this.show();},
  async load(){this.D=await act("admin_data");MENU={settings:this.D.settings,cats:this.D.cats,products:this.D.products,tables:this.D.tables};Theme.apply();},
- show(){$("#at").innerHTML=[["bugun","📊 Hisobot"],["zal","🪑 Zal"],["menyu","🍽 Menyu"],["nazorat","👀 Nazorat"],["xodim","👥 Ishchilar"],["stol","🔲 Stollar va QR"],["sozlama","🎨 Ko‘rinish va sozlamalar"]].map(([k,n])=>'<button data-t="'+k+'" class="'+(this.tab===k?"on":"")+'">'+n+'</button>').join("");
-  clearInterval(timer);timer=null;$("#ac").onclick=null;this[this.tab]();},
+ go(t){if(t!=="home"&&this.tab==="home")try{history.pushState({a:t},"",location.href);}catch(e){}this.tab=t;this.show();window.scrollTo(0,0);},
+ show(){const S=ASEC[this.tab];$("#at").className="acrumb";
+  $("#at").innerHTML=S?'<button class="aback" data-t="home">← Bosh sahifa</button><div class="atitle"><span>'+S[0]+'</span><div><b>'+S[1]+'</b><small>'+S[2]+'</small></div></div>':'';
+  clearInterval(timer);timer=null;$("#ac").onclick=null;this[S?this.tab:"home"]();},
+ /* --- bosh sahifa: hamma bo'limlar jild ko'rinishida --- */
+ async home(){const c=$("#ac");const tile=(k,big,sub,badge)=>'<button class="atile" data-t="'+k+'"><span class="ai">'+ASEC[k][0]+'</span><span class="at">'+ASEC[k][1]+'</span><b class="ab">'+big+'</b><small>'+sub+'</small>'+(badge?'<i class="abadge">'+badge+'</i>':'')+'</button>';
+  const draw=(R,S)=>{const D=this.D,online=D.staff.filter(x=>x.active&&x.last_seen&&mins(x.last_seen)<2).length,na=D.products.filter(p=>!p.available).length,
+    calls=S?S.calls.length:0,pend=S?S.orders.reduce((a,o)=>a+o.items.filter(i=>i.status==="pending").length,0):0,openSum=S?S.orders.reduce((a,o)=>a+o.total,0):0,unas=S?S.orders.filter(o=>!o.waiter_id).length:0;
+   const nd=new Date(Date.now()+TZ*1000),MO=["yanvar","fevral","mart","aprel","may","iyun","iyul","avgust","sentabr","oktabr","noyabr","dekabr"],WD=["yakshanba","dushanba","seshanba","chorshanba","payshanba","juma","shanba"];
+   c.innerHTML='<div class="ahello"><div><small>'+nd.getUTCDate()+'-'+MO[nd.getUTCMonth()]+', '+WD[nd.getUTCDay()]+'</small><b>Bugungi tushum</b></div><div class="money">'+(R?fmt(R.total)+' so‘m':'…')+'</div></div>'+
+    (calls||pend||unas?'<div class="aalerts">'+(calls?'<button data-t="zal">🔔 '+calls+' ta chaqiruv</button>':'')+(pend?'<button data-t="zal">📱 '+pend+' ta taom tasdiq kutyapti</button>':'')+(unas?'<button data-t="zal">⚠️ '+unas+' ta stolga ofitsiant biriktirilmagan</button>':'')+'</div>':'')+
+    '<h3 class="agrp">Har kuni</h3><div class="agrid">'+
+     tile("bugun",R?fmt(R.total):"…",(R?R.cheks:"…")+" ta chek · o‘rtacha "+(R?fmt(R.avg):"…"))+
+     tile("zal",(S?S.orders.length:"…")+" / "+MENU.tables.length,"ochiq stol · "+fmt(openSum)+" so‘m",calls?calls:"")+
+     tile("nazorat",online+" kishi","hozir tizimda")+'</div>'+
+    '<h3 class="agrp">Menyu va stollar</h3><div class="agrid">'+
+     tile("menyu",D.products.length+" ta taom",D.cats.length+" bo‘lim"+(na?" · "+na+" ta tugagan":""))+
+     tile("stol",MENU.tables.length+" ta stol","QR kodlarni chop etish")+'</div>'+
+    '<h3 class="agrp">Boshqaruv</h3><div class="agrid">'+
+     tile("xodim",D.staff.filter(x=>x.active).length+" ta ishchi",D.staff.filter(x=>x.active&&x.role==="waiter").length+" ofitsiant · "+D.staff.filter(x=>x.active&&x.role==="kitchen").length+" oshpaz")+
+     tile("sozlama","Sozlash","logotip, fon, rang, narxlar")+'</div>'+
+    '<h3 class="agrp">Tez o‘tish</h3><div class="alinks"><a href="'+link("")+'" target="_blank" rel="noopener">👁 Mehmon menyusi</a><a href="'+link("ofitsiant")+'">🧑‍🍳 Ofitsiant paneli</a><a href="'+link("oshxona")+'">🔥 Oshxona ekrani</a></div>';};
+  draw(null,null);c.onclick=e=>{const b=e.target.closest("[data-t]");if(b)this.go(b.dataset.t);};
+  const upd=async()=>{if(this.tab!=="home")return;try{const [R,S]=await Promise.all([api("report",{from:today(),to:today()}),api("state")]);if(this.tab==="home")draw(R,S);}catch(e){}};
+  await upd();timer=setInterval(upd,15000);},
  /* --- hisobot --- */
  async bugun(){const c=$("#ac");
   c.innerHTML='<div class="row" style="margin-bottom:12px"><div class="filters" id="per" style="margin:0">'+[["d","Bugun"],["y","Kecha"],["w","7 kun"],["m","Shu oy"]].map(([k,n])=>'<button data-p="'+k+'">'+n+'</button>').join("")+'</div>'+

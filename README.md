@@ -8,6 +8,9 @@ QR menyu + ofitsiant + oshxona + egasi paneli. Hamma telefonlar bitta serverga u
 - **Oshpaz** (`/oshxona`, o'z logini va paroli bilan): faqat o'z bo'limi taomlarini ko'radi (masalan, mangalchi faqat shashliklarni), narx va pul ko'rinmaydi. "Boshlash" → "Tayyor". 10 va 20 daqiqadan oshgan buyurtma rangi o'zgaradi.
 - **Egasi** (`/admin`): kunlik/haftalik/oylik tushum, cheklar, o'rtacha chek, to'lov turlari, ofitsiantlar savdosi va xizmat haqi, eng ko'p sotilgan taomlar, soatlar bo'yicha grafik, bekor qilingan taomlar, CSV (Excel) yuklab olish; menyu, narx, "tugadi" tugmasi, rasm; stollar va QR kodlarni chop etish (QR kod yo'qolsa yoki kimdir rasmga olib ketsa, bitta stol yoki hamma stollar kodini yangilash: eski kod ishlamay qoladi); ishchilar; xizmat haqi foizi, chegirma chegarasi, Telegram xabarlari.
 
+## Egasi paneli
+- Bosh sahifa: bugungi tushum, ogohlantirishlar (chaqiruv, tasdiq kutayotgan taom, ofitsiantsiz stol) va jildlar: Har kuni (Hisobot, Zal, Ishchilar nazorati), Menyu va stollar (Menyu, Stollar va QR), Boshqaruv (Ishchilar, Ko'rinish va sozlamalar). Har jildda "← Bosh sahifa" tugmasi.
+
 ## Tillar
 - Hamma (mehmon, ofitsiant, oshpaz, egasi) o'z telefonida tilni tanlaydi: O'zb, Ўзб, Рус, Eng. Birinchi ochilganda o'zbekcha, tanlangan til shu telefonda eslab qolinadi.
 - Ishchilar paneli tarjimasi `tr.js` faylida (o'zbekcha → ruscha, inglizcha). Kirillcha o'zi yoziladi.

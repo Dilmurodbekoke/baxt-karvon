@@ -402,6 +402,9 @@ def rate(key, limit, window):
         raise Err("Juda ko'p so'rov. Birozdan keyin urinib ko'ring.")
     arr.append(t)
     hits[key] = arr
+    if len(hits) > 5000:  # eski yozuvlarni tozalash
+        for k in [k for k, v in hits.items() if not v or v[-1] < t - 3600]:
+            hits.pop(k, None)
 
 
 # ---------- API ----------
@@ -422,7 +425,9 @@ def handle(db, act, d, token, ip):
             return {"order": {k: f[k] for k in ("id", "items", "subtotal", "discount_sum", "service_sum", "total", "service", "discount")},
                     "calls": calls}
         if act == "guest_order":
-            rate("go" + ip, 8, 600)
+            # restoranda hamma mehmon bitta Wi-Fi'dan (bitta IP) kiradi, shuning uchun cheklov har stolga alohida
+            rate("go" + str(d.get("code"))[:20], 10, 600)
+            rate("goip" + ip, 300, 600)
             if not db.get("settings").get("guest_order", True):
                 raise Err("Buyurtmani ofitsiantga ayting.")
             t = table_by_code(db, d.get("code"))
@@ -432,7 +437,8 @@ def handle(db, act, d, token, ip):
             tg(db, "Stol %s: mehmon buyurtma berdi" % t["name"])
             return True
         if act == "guest_call":
-            rate("gc" + ip, 10, 600)
+            rate("gc" + str(d.get("code"))[:20], 12, 600)
+            rate("gcip" + ip, 300, 600)
             tid = table_by_code(db, d.get("code"))["id"]
             kind = "bill" if d.get("kind") == "bill" else "waiter"
             if not db.one("SELECT id FROM calls WHERE table_id=? AND kind=? AND done=0", tid, kind):
@@ -443,8 +449,8 @@ def handle(db, act, d, token, ip):
         if act == "login":
             lg = str(d.get("login") or "").strip().lower()[:20]
             pw = str(d.get("password") or "")[:64]
-            for k in ("l" + ip, "u" + lg):
-                if len([x for x in fails.get(k, []) if x > now() - 600]) >= 8:
+            for k, lim in (("l" + ip, 40), ("u" + lg, 8)):
+                if len([x for x in fails.get(k, []) if x > now() - 600]) >= lim:
                     raise Err("Ko'p xato urinish. 10 daqiqadan keyin urinib ko'ring.")
             s = db.one("SELECT * FROM staff WHERE login=?", lg)
             if s and okpin(pw, s["pin"]):
