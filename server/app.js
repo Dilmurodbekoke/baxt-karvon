@@ -103,7 +103,8 @@ function pdesc(p,L){return (L==="ru"&&p.dru)?p.dru:(L==="en"&&p.den)?p.den:p.duz
 /* ---------- lotin → kirill (o'zbekcha) ---------- */
 const Cyr=(function(){const M={a:"а",b:"б",d:"д",f:"ф",g:"г",h:"ҳ",i:"и",j:"ж",k:"к",l:"л",m:"м",n:"н",o:"о",p:"п",q:"қ",r:"р",s:"с",t:"т",u:"у",v:"в",x:"х",y:"й",z:"з",c:"к",w:"в"};
  const AP="‘’ʻʼ'`";const isAp=c=>AP.includes(c),isL=c=>/[A-Za-z]/.test(c),V="aeiouAEIOU";
- function word(w){let o="";for(let i=0;i<w.length;i++){const c=w[i],lc=c.toLowerCase(),n=w[i+1]||"",up=c!==lc,U=x=>up?x.toUpperCase():x;
+ const EX={ofitsiant:"официант",ofitsiantni:"официантни",ofitsiantga:"официантга",ofitsiantlar:"официантлар",ofitsiantlarga:"официантларга",ofitsiantlari:"официантлари",ofitsiantning:"официантнинг"};
+ function word(w){const lw=w.toLowerCase();if(EX[lw]){const r=EX[lw];return w[0]!==w[0].toLowerCase()?r[0].toUpperCase()+r.slice(1):r;}let o="";for(let i=0;i<w.length;i++){const c=w[i],lc=c.toLowerCase(),n=w[i+1]||"",up=c!==lc,U=x=>up?x.toUpperCase():x;
    if((lc==="o"||lc==="g")&&n&&isAp(n)){o+=U(lc==="o"?"ў":"ғ");i++;continue;}
    if(lc==="s"&&n.toLowerCase()==="h"){o+=U("ш");i++;continue;}
    if(lc==="c"&&n.toLowerCase()==="h"){o+=U("ч");i++;continue;}
