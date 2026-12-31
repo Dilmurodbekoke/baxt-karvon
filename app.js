@@ -133,7 +133,7 @@ const Guest={L:ls.get("bk_lang","uz"),cart:{},comment:"",state:null,stol:"",
  async poll(){try{this.state=await api("guest_state",{table:this.stol});this.renderBill();if(this.bs)this.bs.set(this.billHTML());}catch(e){}},
  render(){const T=GT[this.L],s=MENU.settings,op=isOpen(s);document.documentElement.lang=this.L;Theme.apply();
   const cover=IMG(s.cover,1400),tel=String(s.phone||"").replace(/[^\d+]/g,"");
-  app.innerHTML='<header class="gx-hero"'+(cover?' style="background-image:url(\''+esc(cover)+'\')"':'')+'><div class="gx-bar"><span class="sp"></span>'+
+  app.innerHTML='<header class="gx-hero'+(this.stol?' ht':'')+'"'+(cover?' style="background-image:url(\''+esc(cover)+'\')"':'')+'><div class="gx-bar"><span class="sp"></span>'+
    '<div class="gx-pill gx-lang" id="lang"><button data-l="uz">UZ</button><button data-l="ru">RU</button></div><button class="gx-pill" id="thm" aria-label="Kun yoki tun rejimi" style="width:38px;justify-content:center">'+Theme.icon()+'</button></div>'+
    '<div class="gx-main"><div class="gx-logo">'+(s.logo?'<img src="'+esc(IMG(s.logo,200))+'" alt="">':LOGO)+'</div><h1>'+esc(s.name)+'</h1><p>'+esc(this.L==="ru"?s.about_ru:s.about_uz)+'</p>'+
    '<div class="gx-meta"><span class="'+(op?"ok":"no")+'">● '+(op?T.open:T.closed)+' · '+esc(s.open_from+"–"+s.open_to)+'</span>'+(s.wifi?'<span id="wifi" role="button">📶 '+esc(s.wifi)+'</span>':'')+(tel?'<a href="tel:'+esc(tel)+'">📞 '+esc(s.phone)+'</a>':'')+'</div></div>'+
