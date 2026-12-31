@@ -30,7 +30,22 @@ DEFAULT_SETTINGS = {
     "phone": "+998 90 000 00 00", "address": "Samarqand", "open_from": "10:00", "open_to": "23:30",
     "service": 10, "max_discount": 10, "wifi": "", "tg_token": "", "tg_chat": "", "guest_order": True,
     "logo": "", "cover": "https://images.unsplash.com/photo-1621790404813-df280c2de418", "accent": "#c2502e", "theme": "auto",
+    "bonus_on": True, "bonus_pct": 3, "booking_on": True, "review_on": True, "tg_daily": False, "tg_daily_time": "23:30",
 }
+# namunaviy ombor: (nomi, birlik, qoldiq, eng kam, narxi so'm, [(taom, sarf)])
+STOCK = [
+    ("Mol go'shti", "kg", 25, 5, 110000, [("Mol go'shti shashlik", 0.12), ("Osh", 0.12), ("Lag'mon", 0.08), ("Manti", 0.1)]),
+    ("Qo'y go'shti", "kg", 18, 4, 120000, [("Qo'y go'shti shashlik", 0.12), ("Qozon kabob", 0.35), ("Sho'rva", 0.15), ("Tandir somsa", 0.04)]),
+    ("Qiyma", "kg", 8, 2, 100000, [("Lyulya kabob", 0.1)]),
+    ("Guruch (devzira)", "kg", 30, 8, 28000, [("Osh", 0.15)]),
+    ("Un", "kg", 40, 10, 7000, [("Tandir non", 0.25), ("Patir", 0.3), ("Lag'mon", 0.15), ("Manti", 0.12), ("Tandir somsa", 0.08)]),
+    ("Piyoz", "kg", 20, 5, 5000, [("Mol go'shti shashlik", 0.03), ("Qo'y go'shti shashlik", 0.03), ("Osh", 0.05), ("Achchiq-chuchuk", 0.08)]),
+    ("Pomidor", "kg", 12, 3, 15000, [("Achchiq-chuchuk", 0.15), ("Mangal sabzavotlari", 0.1)]),
+    ("Choy (quruq)", "kg", 3, 0.5, 90000, [("Ko'k choy", 0.01), ("Qora choy", 0.01)]),
+    ("Coca-Cola 1 l", "dona", 24, 6, 9000, [("Coca-Cola 1 l", 1)]),
+    ("Mineral suv 0,5 l", "dona", 30, 6, 3000, [("Mineral suv", 1)]),
+]
+EXP_CATS = ("Mahsulot", "Ish haqi", "Ijara", "Kommunal", "Gaz", "Ta'mir", "Reklama", "Boshqa")
 EN = {"Shashliklar": "Grill & kebabs", "Milliy taomlar": "Uzbek dishes", "Salatlar": "Salads", "Non va somsa": "Bread & samsa", "Ichimliklar": "Drinks", "Shirinliklar": "Desserts", "Mol go'shti shashlik": ["Beef shashlik", "Tender beef with onions"], "Qo'y go'shti shashlik": ["Lamb shashlik", "Young lamb"], "Lyulya kabob": ["Lula kebab", "Minced meat with spices"], "Jigar shashlik": ["Liver shashlik", "With lamb fat"], "Tovuq qanoti": ["Chicken wings", "Grilled, house sauce"], "Mangal sabzavotlari": ["Grilled vegetables", "Tomato, pepper, eggplant"], "Osh": ["Plov", "Devzira rice with beef"], "Qozon kabob": ["Kazan kebab", "Lamb with potatoes"], "Lag'mon": ["Lagman", "Hand-pulled noodles"], "Sho'rva": ["Shurpa", "Lamb soup"], "Manti": ["Manti", "5 pcs, with yogurt"], "Achchiq-chuchuk": ["Achichuk salad", "Tomato, onion, pepper"], "Baxt Karvon salati": ["Baxt Karvon salad", "Chef's special salad"], "Sezar": ["Caesar salad", "Chicken, croutons, sauce"], "Tandir non": ["Tandoor bread", ""], "Patir": ["Patir bread", ""], "Tandir somsa": ["Tandoor samsa", "With lamb"], "Ko'k choy": ["Green tea", "Teapot"], "Qora choy": ["Black tea", "Teapot, with lemon"], "Limonad 1 l": ["Lemonade 1 l", "Mint, lime"], "Kompot 1 l": ["Compote 1 l", "Homemade"], "Coca-Cola 1 l": ["Coca-Cola 1 l", ""], "Mineral suv": ["Mineral water", "0.5 l"], "Medovik": ["Honey cake", "One slice"], "Muzqaymoq": ["Ice cream", "3 scoops"], "Meva tarelkasi": ["Fruit plate", "Seasonal fruits"]}  # inglizcha nomlar
 ACCENTS = ("#c2502e", "#b8860b", "#2e7d5b", "#2f6db5", "#8e3b8e", "#1f1f1f")
 CATS = [  # (uz, ru, stansiya, belgi)
@@ -134,6 +149,24 @@ class DB:
         CREATE INDEX IF NOT EXISTS i_orders_status ON orders(status);
         """)
         c.execute("CREATE TABLE IF NOT EXISTS log(id INTEGER PRIMARY KEY, ts INTEGER, staff_id INTEGER, act TEXT, order_id INTEGER, detail TEXT)")
+        c.executescript("""
+        CREATE TABLE IF NOT EXISTS stock(id INTEGER PRIMARY KEY, name TEXT, unit TEXT, qty REAL DEFAULT 0, min_qty REAL DEFAULT 0, cost INTEGER DEFAULT 0, active INTEGER DEFAULT 1);
+        CREATE TABLE IF NOT EXISTS recipe(product_id INTEGER, stock_id INTEGER, amount REAL, PRIMARY KEY(product_id, stock_id));
+        CREATE TABLE IF NOT EXISTS stock_log(id INTEGER PRIMARY KEY, ts INTEGER, stock_id INTEGER, delta REAL, reason TEXT, staff_id INTEGER, order_id INTEGER);
+        CREATE TABLE IF NOT EXISTS bookings(id INTEGER PRIMARY KEY, name TEXT, phone TEXT, day TEXT, time TEXT, guests INTEGER, table_id INTEGER,
+            note TEXT DEFAULT '', status TEXT DEFAULT 'new', created INTEGER, by_id INTEGER);
+        CREATE TABLE IF NOT EXISTS expenses(id INTEGER PRIMARY KEY, day TEXT, cat TEXT, amount INTEGER, note TEXT DEFAULT '', staff_id INTEGER, created INTEGER);
+        CREATE TABLE IF NOT EXISTS customers(id INTEGER PRIMARY KEY, phone TEXT UNIQUE, name TEXT DEFAULT '', points INTEGER DEFAULT 0,
+            visits INTEGER DEFAULT 0, spent INTEGER DEFAULT 0, created INTEGER, last INTEGER);
+        CREATE TABLE IF NOT EXISTS shifts(id INTEGER PRIMARY KEY, staff_id INTEGER, start INTEGER, end INTEGER);
+        CREATE TABLE IF NOT EXISTS reviews(id INTEGER PRIMARY KEY, order_id INTEGER, table_id INTEGER, waiter_id INTEGER, food INTEGER, service INTEGER, text TEXT DEFAULT '', created INTEGER);
+        CREATE INDEX IF NOT EXISTS i_book_day ON bookings(day);
+        CREATE INDEX IF NOT EXISTS i_exp_day ON expenses(day);
+        """)
+        ocols = {r[1] for r in c.execute("PRAGMA table_info(orders)")}
+        for col in ("tip", "customer_id", "points_used", "points_earned"):
+            if col not in ocols:
+                c.execute("ALTER TABLE orders ADD COLUMN %s INTEGER DEFAULT 0" % col)
         c.execute("CREATE INDEX IF NOT EXISTS i_log_ts ON log(ts)")
         cols = {r[1] for r in c.execute("PRAGMA table_info(staff)")}
         for col, ddl in (("login", "TEXT"), ("stations", "TEXT DEFAULT ''"), ("phone", "TEXT DEFAULT ''"), ("created", "INTEGER DEFAULT 0"), ("last_seen", "INTEGER DEFAULT 0")):
@@ -193,6 +226,15 @@ class DB:
                 self.set("settings", {**self.get("settings"), "address": "Samarqand"})
             self.set("en_v1", True)
         c.commit()
+        if not self.get("stock_v1"):
+            if not c.execute("SELECT COUNT(*) FROM stock").fetchone()[0]:
+                for nm, un, q, mn, cost, rec in STOCK:
+                    sid = c.execute("INSERT INTO stock(name,unit,qty,min_qty,cost) VALUES(?,?,?,?,?)", (nm, un, q, mn, cost)).lastrowid
+                    for pn, am in rec:
+                        r = c.execute("SELECT id FROM products WHERE uz=?", (pn,)).fetchone()
+                        if r:
+                            c.execute("INSERT OR REPLACE INTO recipe VALUES(?,?,?)", (r[0], sid, am))
+            self.set("stock_v1", True)
         if not self.get("photos_v1"):
             for nm, pid in PHOTOS.items():
                 c.execute("UPDATE products SET img=? WHERE uz=? AND (img IS NULL OR img='')", (PHOTO_BASE + pid, nm))
@@ -215,18 +257,19 @@ class DB:
 
 
 # ---------- hisob-kitob ----------
-def calc(items, discount, service):
-    """Chek: tasdiqlangan (pending va canceled emas) taomlar yig'indisi, chegirma, xizmat haqi."""
+def calc(items, discount, service, points=0):
+    """Chek: tasdiqlangan (pending va canceled emas) taomlar yig'indisi, chegirma, xizmat haqi, bonus ball bilan to'langan qism."""
     sub = sum(i["price"] * i["qty"] for i in items if i["status"] not in ("pending", "canceled"))
     disc = round(sub * discount / 100)
     serv = round((sub - disc) * service / 100)
-    return {"subtotal": sub, "discount_sum": disc, "service_sum": serv, "total": sub - disc + serv}
+    pts = max(0, min(int(points or 0), sub - disc + serv))
+    return {"subtotal": sub, "discount_sum": disc, "service_sum": serv, "points_sum": pts, "total": sub - disc + serv - pts}
 
 
 def order_full(db, o):
     o = dict(o)
     o["items"] = db.rows("SELECT * FROM items WHERE order_id=? ORDER BY id", o["id"])
-    o.update(calc(o["items"], o["discount"], o["service"]))
+    o.update(calc(o["items"], o["discount"], o["service"], o.get("points_used") or 0))
     t = db.one("SELECT name FROM tables_ WHERE id=?", o["table_id"])
     o["table"] = t["name"] if t else "?"
     w = db.one("SELECT name FROM staff WHERE id=?", o["waiter_id"]) if o["waiter_id"] else None
@@ -344,6 +387,80 @@ def report(db, d1, d2):
                                          "service_sum", "total", "guests")} for o in orders][-300:]}
 
 
+def money(v):
+    return "{:,}".format(int(v or 0)).replace(",", " ")
+
+
+def phone_of(v):
+    """Telefon raqami: faqat raqamlar, oxirgi 9 tasi (masalan 901234567)."""
+    d = re.sub(r"\D", "", str(v or ""))
+    return d[-9:] if len(d) >= 9 else ""
+
+
+def chk_day(v, name="Sana"):
+    v = str(v or "")
+    if not re.match(r"^\d{4}-\d\d-\d\d$", v):
+        raise Err(name + " noto'g'ri.")
+    return v
+
+
+def stock_take(db, order_id, staff_id):
+    """Chek yopilganda sotilgan taomlar uchun mahsulot ombordan ayiriladi. Kam qolganlar ro'yxati qaytadi."""
+    use = {}
+    for i in db.rows("SELECT product_id, qty FROM items WHERE order_id=? AND status NOT IN ('pending','canceled')", order_id):
+        for r in db.rows("SELECT stock_id, amount FROM recipe WHERE product_id=?", i["product_id"]):
+            use[r["stock_id"]] = use.get(r["stock_id"], 0) + r["amount"] * i["qty"]
+    low = []
+    for sid, am in use.items():
+        st = db.one("SELECT * FROM stock WHERE id=?", sid)
+        if not st:
+            continue
+        db.c.execute("UPDATE stock SET qty=qty-? WHERE id=?", (am, sid))
+        db.c.execute("INSERT INTO stock_log(ts,stock_id,delta,reason,staff_id,order_id) VALUES(?,?,?,?,?,?)", (now(), sid, -am, "sotuv", staff_id, order_id))
+        if st["qty"] - am <= st["min_qty"] < st["qty"]:
+            low.append("%s: %s %s qoldi" % (st["name"], round(st["qty"] - am, 2), st["unit"]))
+    return low
+
+
+def daily_text(db, d1):
+    r = report(db, d1, d1)
+    ex = db.one("SELECT COALESCE(SUM(amount),0) s FROM expenses WHERE day=?", d1)["s"]
+    tips = db.one("SELECT COALESCE(SUM(tip),0) s FROM orders WHERE status='closed' AND closed>=? AND closed<?", day_start(d1), day_start(d1) + 86400)["s"]
+    rv = db.one("SELECT COUNT(*) n, AVG(food) f, AVG(service) s FROM reviews WHERE created>=? AND created<?", day_start(d1), day_start(d1) + 86400)
+    low = db.rows("SELECT name, qty, unit FROM stock WHERE active=1 AND qty<=min_qty ORDER BY name")
+    bk = db.one("SELECT COUNT(*) n FROM bookings WHERE day=? AND status IN ('new','ok')", day(now() + 86400))["n"]
+    L = ["📊 %s · %s kunlik hisobot" % (db.get("settings").get("name", ""), d1), "",
+         "💰 Tushum: %s so'm" % money(r["total"]), "🧾 Cheklar: %d · o'rtacha %s" % (r["cheks"], money(r["avg"])),
+         "👥 Mehmonlar: %d" % r["guests"], "💸 Xarajat: %s so'm" % money(ex), "✅ Sof foyda: %s so'm" % money(r["total"] - ex)]
+    if tips:
+        L.append("🙏 Choychaqa: %s so'm" % money(tips))
+    if r["top"]:
+        L += ["", "🔥 Eng ko'p sotilgan:"] + ["%d. %s — %d ta" % (i + 1, t["name"], t["qty"]) for i, t in enumerate(r["top"][:5])]
+    if rv["n"]:
+        L += ["", "⭐ Baho: ovqat %.1f, xizmat %.1f (%d ta fikr)" % (rv["f"], rv["s"], rv["n"])]
+    if low:
+        L += ["", "⚠️ Omborda kam qoldi:"] + ["• %s: %s %s" % (x["name"], round(x["qty"], 2), x["unit"]) for x in low]
+    if bk:
+        L += ["", "📅 Ertangi bronlar: %d ta" % bk]
+    return "\n".join(L)
+
+
+def daily_loop(db):
+    """Har daqiqada tekshiradi: belgilangan vaqt kelganda kunlik hisobot egasining Telegramiga ketadi."""
+    while True:
+        try:
+            with lock:
+                s = db.get("settings") or {}
+                hm = time.strftime("%H:%M", time.gmtime(now() + TZ))
+                today = day(now())
+                if s.get("tg_daily") and s.get("tg_token") and s.get("tg_chat") and hm >= (s.get("tg_daily_time") or "23:30") and db.get("daily_sent") != today:
+                    db.set("daily_sent", today)
+                    tg(db, daily_text(db, today))
+        except Exception as e:
+            print("Kunlik hisobot xatosi:", e)
+        time.sleep(60)
+
+
 def log(db, sid, act, oid=None, detail=""):
     db.c.execute("INSERT INTO log(ts,staff_id,act,order_id,detail) VALUES(?,?,?,?,?)", (now(), sid, act, oid, str(detail)[:200]))
 
@@ -446,6 +563,54 @@ def handle(db, act, d, token, ip):
                              (tid, kind, d.get("pay") if d.get("pay") in PAYS else "", now()))
                 db.c.commit()
             return True
+        if act == "guest_book":
+            st = db.get("settings")
+            if not st.get("booking_on", True):
+                raise Err("Bron hozircha qabul qilinmaydi. Telefon qiling.")
+            rate("bk" + ip, 6, 3600)
+            name = str(d.get("name") or "").strip()[:40]
+            ph = phone_of(d.get("phone"))
+            dd = chk_day(d.get("day"))
+            tm = str(d.get("time") or "")
+            g = int(d.get("guests") or 0)
+            if not name:
+                raise Err("Ismingizni yozing.")
+            if not ph:
+                raise Err("Telefon raqamini to'liq yozing.")
+            if not re.match(r"^([01]\d|2[0-3]):[0-5]\d$", tm):
+                raise Err("Vaqtni tanlang.")
+            if dd < day(now()) or dd > day(now() + 60 * 86400):
+                raise Err("Bugundan boshlab 60 kun ichidagi sanani tanlang.")
+            if dd == day(now()) and tm < time.strftime("%H:%M", time.gmtime(now() + TZ)):
+                raise Err("Bu vaqt o'tib ketgan.")
+            if not 1 <= g <= 60:
+                raise Err("Mehmonlar sonini yozing.")
+            db.c.execute("INSERT INTO bookings(name,phone,day,time,guests,note,status,created) VALUES(?,?,?,?,?,?,?,?)",
+                         (name, ph, dd, tm, g, str(d.get("note") or "")[:200], "new", now()))
+            db.c.commit()
+            tg(db, "📅 Yangi bron: %s, %s %s, %d kishi, +998%s" % (name, dd, tm, g, ph))
+            return True
+        if act == "guest_points":
+            rate("gp" + ip, 10, 600)
+            ph = phone_of(d.get("phone"))
+            if not ph:
+                raise Err("Telefon raqamini to'liq yozing.")
+            cu = db.one("SELECT points, visits FROM customers WHERE phone=?", ph)
+            return {"found": bool(cu), "points": cu["points"] if cu else 0, "visits": cu["visits"] if cu else 0,
+                    "pct": int(db.get("settings").get("bonus_pct") or 0)}
+        if act == "guest_review":
+            t = table_by_code(db, d.get("code"))
+            rate("rv" + str(d.get("code"))[:20], 4, 3600)
+            food, serv = int(d.get("food") or 0), int(d.get("service") or 0)
+            if not (1 <= food <= 5 and 1 <= serv <= 5):
+                raise Err("Yulduzchalarni belgilang.")
+            o = db.one("SELECT * FROM orders WHERE table_id=? AND (status='open' OR (status='closed' AND closed>?)) ORDER BY id DESC LIMIT 1", t["id"], now() - 4 * 3600)
+            db.c.execute("INSERT INTO reviews(order_id,table_id,waiter_id,food,service,text,created) VALUES(?,?,?,?,?,?,?)",
+                         (o["id"] if o else None, t["id"], o["waiter_id"] if o else None, food, serv, str(d.get("text") or "").strip()[:500], now()))
+            db.c.commit()
+            if min(food, serv) <= 2:
+                tg(db, "⚠️ Stol %s: past baho (ovqat %d, xizmat %d). %s" % (t["name"], food, serv, str(d.get("text") or "")[:200]))
+            return True
         if act == "login":
             lg = str(d.get("login") or "").strip().lower()[:20]
             pw = str(d.get("password") or "")[:64]
@@ -497,13 +662,15 @@ def handle(db, act, d, token, ip):
         if act == "state":
             orders = [order_full(db, o) for o in db.rows("SELECT * FROM orders WHERE status='open' ORDER BY opened")]
             calls = db.rows("SELECT c.*, t.name AS table_name FROM calls c JOIN tables_ t ON t.id=c.table_id WHERE c.done=0 ORDER BY c.created")
-            info = {"id": me, "name": ses["name"], "role": role, "stations": mystations}
+            sh = db.one("SELECT start FROM shifts WHERE staff_id=? AND end IS NULL ORDER BY id DESC LIMIT 1", me)
+            info = {"id": me, "name": ses["name"], "role": role, "stations": mystations, "shift": sh["start"] if sh else 0}
+            bks = db.rows("SELECT b.*, t.name AS table_name FROM bookings b LEFT JOIN tables_ t ON t.id=b.table_id WHERE b.day=? AND b.status IN ('new','ok') ORDER BY b.time", day(now()))
             if role == "waiter":
                 others = [{"table_id": o["table_id"], "waiter": o["waiter"]} for o in orders if o["waiter_id"] and o["waiter_id"] != me]
                 taken = {x["table_id"] for x in others}
                 orders = [o for o in orders if o["table_id"] not in taken]
                 calls = [c for c in calls if c["table_id"] not in taken]
-                return {"orders": orders, "calls": calls, "others": others, "now": now(), "me": info}
+                return {"orders": orders, "calls": calls, "others": others, "now": now(), "me": info, "bookings": bks}
             if role == "kitchen":
                 ko = []
                 for o in orders:
@@ -512,7 +679,55 @@ def handle(db, act, d, token, ip):
                     if its:
                         ko.append({"id": o["id"], "table_id": o["table_id"], "table": o["table"], "waiter": o["waiter"], "opened": o["opened"], "items": its})
                 return {"orders": ko, "calls": [], "now": now(), "me": info}
-            return {"orders": orders, "calls": calls, "now": now(), "me": info}
+            return {"orders": orders, "calls": calls, "now": now(), "me": info, "bookings": bks}
+        if act == "shift":
+            sh = db.one("SELECT id,start FROM shifts WHERE staff_id=? AND end IS NULL ORDER BY id DESC LIMIT 1", me)
+            if d.get("on"):
+                if not sh:
+                    db.c.execute("INSERT INTO shifts(staff_id,start) VALUES(?,?)", (me, now()))
+                    log(db, me, "smena", None, "Smenani boshladi")
+            elif sh:
+                db.c.execute("UPDATE shifts SET end=? WHERE id=?", (now(), sh["id"]))
+                log(db, me, "smena", None, "Smenani tugatdi (%s soat)" % round((now() - sh["start"]) / 3600, 1))
+            db.c.commit(); return True
+        if act == "customer_find":
+            need("waiter")
+            ph = phone_of(d.get("phone"))
+            if not ph:
+                raise Err("Telefon raqamini to'liq yozing.")
+            cu = db.one("SELECT id,phone,name,points,visits,spent FROM customers WHERE phone=?", ph)
+            return cu or {"phone": ph, "new": True, "points": 0, "visits": 0}
+        if act == "booking_set":
+            need("waiter")
+            b = db.one("SELECT * FROM bookings WHERE id=?", int(d.get("id") or 0))
+            if not b:
+                raise Err("Bron topilmadi.")
+            if "status" in d:
+                stt = d["status"] if d["status"] in ("new", "ok", "came", "no", "canceled") else b["status"]
+                if role == "waiter" and stt not in ("came", "ok"):
+                    need()
+                db.c.execute("UPDATE bookings SET status=? WHERE id=?", (stt, b["id"]))
+                log(db, me, "bron", None, "%s %s %s: %s" % (b["name"], b["day"], b["time"], {"ok": "tasdiqlandi", "came": "keldi", "no": "kelmadi", "canceled": "bekor qilindi", "new": "yangi"}[stt]))
+            if "table_id" in d:
+                tid = int(d["table_id"] or 0) or None
+                db.c.execute("UPDATE bookings SET table_id=? WHERE id=?", (tid, b["id"]))
+            db.c.commit(); return True
+        if act == "booking_add":
+            need("waiter")
+            name = str(d.get("name") or "").strip()[:40]
+            dd = chk_day(d.get("day"))
+            tm = str(d.get("time") or "")
+            if not name or not re.match(r"^([01]\d|2[0-3]):[0-5]\d$", tm):
+                raise Err("Ism va vaqtni yozing.")
+            db.c.execute("INSERT INTO bookings(name,phone,day,time,guests,table_id,note,status,created,by_id) VALUES(?,?,?,?,?,?,?,?,?,?)",
+                         (name, phone_of(d.get("phone")), dd, tm, max(1, min(60, int(d.get("guests") or 2))), int(d.get("table_id") or 0) or None,
+                          str(d.get("note") or "")[:200], "ok", now(), me))
+            log(db, me, "bron", None, "Yangi bron: %s %s %s" % (name, dd, tm))
+            db.c.commit(); return True
+        if act == "bookings":
+            need("waiter")
+            d1 = chk_day(d.get("from") or day(now())); d2 = chk_day(d.get("to") or day(now() + 30 * 86400))
+            return db.rows("SELECT b.*, t.name AS table_name FROM bookings b LEFT JOIN tables_ t ON t.id=b.table_id WHERE b.day>=? AND b.day<=? ORDER BY b.day, b.time", d1, d2)
         if act == "waiter_add":
             need("waiter")
             tid = table_id(db, d.get("table_id"))
@@ -616,19 +831,43 @@ def handle(db, act, d, token, ip):
             f = order_full(db, o)
             if any(i["status"] == "pending" for i in f["items"]):
                 raise Err("Avval mehmon buyurtmasini tasdiqlang yoki bekor qiling.")
-            if f["total"] <= 0:
+            low = []
+            if f["subtotal"] <= 0:
                 db.c.execute("UPDATE orders SET status='canceled', closed=?, closed_by=? WHERE id=?", (now(), me, o["id"]))
             else:
                 pay = d.get("pay") if d.get("pay") in PAYS else "naqd"
-                db.c.execute("UPDATE orders SET status='closed', closed=?, closed_by=?, pay=?, subtotal=?, total=? WHERE id=?",
-                             (now(), me, pay, f["subtotal"], f["total"], o["id"]))
+                st = db.get("settings")
+                cu, used, earned = None, 0, 0
+                ph = phone_of(d.get("phone"))
+                if ph and st.get("bonus_on", True):
+                    cu = db.one("SELECT * FROM customers WHERE phone=?", ph)
+                    if not cu:
+                        cid = db.c.execute("INSERT INTO customers(phone,name,created) VALUES(?,?,?)", (ph, str(d.get("cname") or "").strip()[:40], now())).lastrowid
+                        cu = db.one("SELECT * FROM customers WHERE id=?", cid)
+                    elif d.get("cname") and not cu["name"]:
+                        db.c.execute("UPDATE customers SET name=? WHERE id=?", (str(d["cname"]).strip()[:40], cu["id"]))
+                    if d.get("use_points"):
+                        used = min(cu["points"], f["total"])
+                    db.c.execute("UPDATE orders SET points_used=? WHERE id=?", (used, o["id"]))
+                    f = order_full(db, db.one("SELECT * FROM orders WHERE id=?", o["id"]))
+                    earned = int(f["total"] * int(st.get("bonus_pct") or 0) / 100)
+                    db.c.execute("UPDATE customers SET points=points-?+?, visits=visits+1, spent=spent+?, last=? WHERE id=?", (used, earned, f["total"], now(), cu["id"]))
+                tip = max(0, min(10 ** 8, int(d.get("tip") or 0)))
+                db.c.execute("UPDATE orders SET status='closed', closed=?, closed_by=?, pay=?, subtotal=?, total=?, tip=?, customer_id=?, points_earned=? WHERE id=?",
+                             (now(), me, pay, f["subtotal"], f["total"], tip, cu["id"] if cu else None, earned, o["id"]))
+                low = stock_take(db, o["id"], me)
             db.c.execute("UPDATE calls SET done=? WHERE table_id=? AND done=0", (now(), o["table_id"]))
             if not o["waiter_id"] and role == "waiter":
                 db.c.execute("UPDATE orders SET waiter_id=? WHERE id=?", (me, o["id"]))
             log(db, me, "yopdi", o["id"], "Stol %s: %s so'm, %s" % (f["table"], "{:,}".format(f["total"]).replace(",", " "), d.get("pay") or "naqd"))
             db.c.commit()
             tg(db, "Stol %s yopildi: %s so'm (%s)" % (f["table"], "{:,}".format(f["total"]).replace(",", " "), d.get("pay") or "naqd"))
-            return order_full(db, db.one("SELECT * FROM orders WHERE id=?", o["id"]))
+            if low:
+                tg(db, "⚠️ Omborda kam qoldi:\n" + "\n".join(low))
+            r = order_full(db, db.one("SELECT * FROM orders WHERE id=?", o["id"]))
+            if r.get("customer_id"):
+                r["customer"] = db.one("SELECT name,phone,points FROM customers WHERE id=?", r["customer_id"])
+            return r
         if act == "order_get":
             need("waiter")
             o = db.one("SELECT * FROM orders WHERE id=?", int(d.get("id") or 0))
@@ -665,6 +904,144 @@ def handle(db, act, d, token, ip):
                     "covers": [PHOTO_BASE + v for v in COVERS], "accents": list(ACCENTS),
                     "staff": db.rows("SELECT id,name,role,login,stations,phone,active,last_seen,created FROM staff ORDER BY active DESC, id"),
                     "all_tables": db.rows("SELECT * FROM tables_ ORDER BY sort,id")}
+        if act == "home":
+            t0 = day(now())
+            return {"bookings_today": db.one("SELECT COUNT(*) n FROM bookings WHERE day=? AND status IN ('new','ok')", t0)["n"],
+                    "bookings_new": db.one("SELECT COUNT(*) n FROM bookings WHERE day>=? AND status='new'", t0)["n"],
+                    "low_stock": db.rows("SELECT id,name,qty,unit,min_qty FROM stock WHERE active=1 AND qty<=min_qty ORDER BY name"),
+                    "stock_n": db.one("SELECT COUNT(*) n FROM stock WHERE active=1")["n"],
+                    "exp_today": db.one("SELECT COALESCE(SUM(amount),0) s FROM expenses WHERE day=?", t0)["s"],
+                    "exp_month": db.one("SELECT COALESCE(SUM(amount),0) s FROM expenses WHERE day>=?", t0[:8] + "01")["s"],
+                    "customers": db.one("SELECT COUNT(*) n FROM customers")["n"],
+                    "reviews": db.one("SELECT COUNT(*) n, AVG((food+service)/2.0) a FROM reviews WHERE created>?", now() - 30 * 86400),
+                    "reviews_bad": db.one("SELECT COUNT(*) n FROM reviews WHERE created>? AND MIN(food,service)<=2", now() - 86400)["n"],
+                    "on_shift": db.one("SELECT COUNT(*) n FROM shifts WHERE end IS NULL")["n"],
+                    "tips_today": db.one("SELECT COALESCE(SUM(tip),0) s FROM orders WHERE status='closed' AND closed>=?", day_start(t0))["s"]}
+        if act == "stock_list":
+            st = db.rows("SELECT * FROM stock WHERE active=1 ORDER BY name")
+            for x in st:
+                x["recipe"] = db.rows("SELECT r.product_id, r.amount, p.uz AS product FROM recipe r JOIN products p ON p.id=r.product_id WHERE r.stock_id=? ORDER BY p.uz", x["id"])
+                x["used7"] = -(db.one("SELECT COALESCE(SUM(delta),0) s FROM stock_log WHERE stock_id=? AND reason='sotuv' AND ts>?", x["id"], now() - 7 * 86400)["s"])
+            logs = db.rows("SELECT l.*, s.name AS stock, s.unit, f.name AS who FROM stock_log l JOIN stock s ON s.id=l.stock_id LEFT JOIN staff f ON f.id=l.staff_id "
+                           "WHERE l.reason<>'sotuv' ORDER BY l.id DESC LIMIT 60")
+            return {"stock": st, "log": logs, "value": round(sum(max(0, x["qty"]) * (x["cost"] or 0) for x in st))}
+        if act == "stock_save":
+            name = str(d.get("name") or "").strip()[:60]
+            if not name:
+                raise Err("Nomini yozing.")
+            unit = str(d.get("unit") or "kg")[:10]
+            mn, cost = max(0.0, float(d.get("min_qty") or 0)), max(0, int(d.get("cost") or 0))
+            if d.get("id"):
+                sid = int(d["id"])
+                db.c.execute("UPDATE stock SET name=?,unit=?,min_qty=?,cost=? WHERE id=?", (name, unit, mn, cost, sid))
+            else:
+                q = max(0.0, float(d.get("qty") or 0))
+                sid = db.c.execute("INSERT INTO stock(name,unit,qty,min_qty,cost) VALUES(?,?,?,?,?)", (name, unit, q, mn, cost)).lastrowid
+                if q:
+                    db.c.execute("INSERT INTO stock_log(ts,stock_id,delta,reason,staff_id) VALUES(?,?,?,?,?)", (now(), sid, q, "kirim", me))
+            if "recipe" in d:
+                db.c.execute("DELETE FROM recipe WHERE stock_id=?", (sid,))
+                for r in (d.get("recipe") or [])[:100]:
+                    am = float(r.get("amount") or 0)
+                    if am > 0 and db.one("SELECT id FROM products WHERE id=?", int(r.get("product_id") or 0)):
+                        db.c.execute("INSERT OR REPLACE INTO recipe VALUES(?,?,?)", (int(r["product_id"]), sid, am))
+            log(db, me, "ombor", None, "Mahsulot saqlandi: " + name)
+            db.c.commit(); return sid
+        if act == "stock_move":
+            st = db.one("SELECT * FROM stock WHERE id=?", int(d.get("id") or 0))
+            if not st:
+                raise Err("Mahsulot topilmadi.")
+            kind = d.get("kind")
+            v = float(d.get("qty") or 0)
+            if kind == "count":
+                delta, reason = v - st["qty"], "sanash"
+            elif kind == "out":
+                delta, reason = -abs(v), "chiqim"
+            else:
+                delta, reason = abs(v), "kirim"
+            if not delta and kind != "count":
+                raise Err("Miqdorni yozing.")
+            db.c.execute("UPDATE stock SET qty=qty+? WHERE id=?", (delta, st["id"]))
+            db.c.execute("INSERT INTO stock_log(ts,stock_id,delta,reason,staff_id) VALUES(?,?,?,?,?)", (now(), st["id"], delta, reason + ((": " + str(d.get("note"))[:80]) if d.get("note") else ""), me))
+            if reason == "kirim" and d.get("expense") and st["cost"]:
+                db.c.execute("INSERT INTO expenses(day,cat,amount,note,staff_id,created) VALUES(?,?,?,?,?,?)", (day(now()), "Mahsulot", round(abs(delta) * st["cost"]), "%s %s %s" % (st["name"], round(abs(delta), 2), st["unit"]), me, now()))
+            log(db, me, "ombor", None, "%s: %s %s %s" % (st["name"], reason, round(delta, 2), st["unit"]))
+            db.c.commit(); return True
+        if act == "stock_del":
+            db.c.execute("UPDATE stock SET active=0 WHERE id=?", (int(d.get("id") or 0),))
+            db.c.execute("DELETE FROM recipe WHERE stock_id=?", (int(d.get("id") or 0),))
+            db.c.commit(); return True
+        if act == "expenses":
+            d1 = chk_day(d.get("from") or day(now())); d2 = chk_day(d.get("to") or d1)
+            r = report(db, d1, d2)
+            ex = db.rows("SELECT e.*, s.name AS who FROM expenses e LEFT JOIN staff s ON s.id=e.staff_id WHERE e.day>=? AND e.day<=? ORDER BY e.day DESC, e.id DESC", d1, d2)
+            cats = {}
+            for e in ex:
+                cats[e["cat"]] = cats.get(e["cat"], 0) + e["amount"]
+            tot = sum(cats.values())
+            byday = {}
+            for k, v in r["days"].items():
+                byday.setdefault(k, [0, 0])[0] = v
+            for e in ex:
+                byday.setdefault(e["day"], [0, 0])[1] += e["amount"]
+            return {"revenue": r["total"], "expenses": tot, "profit": r["total"] - tot, "cats": cats, "list": ex[:300], "cat_list": list(EXP_CATS),
+                    "days": [{"day": k, "rev": v[0], "exp": v[1]} for k, v in sorted(byday.items())]}
+        if act == "expense_save":
+            amt = int(d.get("amount") or 0)
+            if amt <= 0:
+                raise Err("Summani yozing.")
+            cat = str(d.get("cat") or "Boshqa")[:30]
+            dd = chk_day(d.get("day") or day(now()))
+            if d.get("id"):
+                db.c.execute("UPDATE expenses SET day=?,cat=?,amount=?,note=? WHERE id=?", (dd, cat, amt, str(d.get("note") or "")[:200], int(d["id"])))
+            else:
+                db.c.execute("INSERT INTO expenses(day,cat,amount,note,staff_id,created) VALUES(?,?,?,?,?,?)", (dd, cat, amt, str(d.get("note") or "")[:200], me, now()))
+            log(db, me, "xarajat", None, "%s: %s so'm" % (cat, money(amt)))
+            db.c.commit(); return True
+        if act == "expense_del":
+            db.c.execute("DELETE FROM expenses WHERE id=?", (int(d.get("id") or 0),)); db.c.commit(); return True
+        if act == "customers":
+            q = "%" + str(d.get("q") or "").strip() + "%"
+            return db.rows("SELECT * FROM customers WHERE phone LIKE ? OR name LIKE ? ORDER BY spent DESC LIMIT 300", q, q)
+        if act == "customer_save":
+            cu = db.one("SELECT * FROM customers WHERE id=?", int(d.get("id") or 0))
+            if not cu:
+                raise Err("Mijoz topilmadi.")
+            pts = max(0, int(d.get("points") if d.get("points") is not None else cu["points"]))
+            db.c.execute("UPDATE customers SET name=?, points=? WHERE id=?", (str(d.get("name") or "")[:40], pts, cu["id"]))
+            if pts != cu["points"]:
+                log(db, me, "bonus", None, "+998%s: ball %d → %d" % (cu["phone"], cu["points"], pts))
+            db.c.commit(); return True
+        if act == "shifts":
+            d1 = chk_day(d.get("from") or day(now())); d2 = chk_day(d.get("to") or d1)
+            a, b = day_start(d1), day_start(d2) + 86400
+            out = []
+            for x in db.rows("SELECT id,name,role,active FROM staff WHERE role<>'admin' OR id=? ORDER BY active DESC, role, id", me):
+                sh = db.rows("SELECT * FROM shifts WHERE staff_id=? AND start<? AND COALESCE(end,?)>? ORDER BY start DESC", x["id"], b, now(), a)
+                sec = sum(min(s2["end"] or now(), b) - max(s2["start"], a) for s2 in sh)
+                od = db.one("SELECT COUNT(*) n, COALESCE(SUM(total),0) s, COALESCE(SUM(tip),0) t FROM orders WHERE status='closed' AND waiter_id=? AND closed>=? AND closed<?", x["id"], a, b)
+                serv = sum(order_full(db, o)["service_sum"] for o in db.rows("SELECT * FROM orders WHERE status='closed' AND waiter_id=? AND closed>=? AND closed<?", x["id"], a, b))
+                out.append({**x, "hours": round(sec / 3600, 1), "shifts": sh[:20], "on": any(not s2["end"] for s2 in sh), "cheks": od["n"], "sales": od["s"], "tips": od["t"], "service": serv})
+            return out
+        if act == "reviews":
+            d1 = chk_day(d.get("from") or day(now() - 29 * 86400)); d2 = chk_day(d.get("to") or day(now()))
+            a, b = day_start(d1), day_start(d2) + 86400
+            rows = db.rows("SELECT r.*, t.name AS table_name, s.name AS waiter FROM reviews r LEFT JOIN tables_ t ON t.id=r.table_id LEFT JOIN staff s ON s.id=r.waiter_id "
+                           "WHERE r.created>=? AND r.created<? ORDER BY r.id DESC LIMIT 300", a, b)
+            ws = {}
+            for r in rows:
+                w = ws.setdefault(r["waiter"] or "—", [0, 0, 0])
+                w[0] += 1; w[1] += r["food"]; w[2] += r["service"]
+            n = len(rows)
+            return {"list": rows, "n": n, "food": round(sum(r["food"] for r in rows) / n, 2) if n else 0, "service": round(sum(r["service"] for r in rows) / n, 2) if n else 0,
+                    "waiters": [{"name": k, "n": v[0], "food": round(v[1] / v[0], 2), "service": round(v[2] / v[0], 2)} for k, v in ws.items()],
+                    "stars": [len([r for r in rows if round((r["food"] + r["service"]) / 2) == i]) for i in range(1, 6)]}
+        if act == "tg_test":
+            st = db.get("settings")
+            if not (st.get("tg_token") and st.get("tg_chat")):
+                raise Err("Avval bot tokeni va Chat ID ni yozib saqlang.")
+            tg(db, daily_text(db, day(now())))
+            return True
         if act == "save_settings":
             s = db.get("settings")
             for k in DEFAULT_SETTINGS:
@@ -672,8 +1049,12 @@ def handle(db, act, d, token, ip):
                     v = d[k]
                     if k in ("service", "max_discount"):
                         v = max(0, min(50, int(v or 0)))
-                    elif k == "guest_order":
+                    elif k in ("guest_order", "bonus_on", "booking_on", "review_on", "tg_daily"):
                         v = bool(v)
+                    elif k == "bonus_pct":
+                        v = max(0, min(30, int(v or 0)))
+                    elif k == "tg_daily_time":
+                        v = v if re.match(r"^([01]\d|2[0-3]):[0-5]\d$", str(v)) else "23:30"
                     elif k in ("logo", "cover"):
                         v = save_img(v, 3)
                     elif k == "accent":
@@ -869,6 +1250,7 @@ def main():
     ap.add_argument("--db", default=os.path.join(BASE, "restoran.db"))
     a = ap.parse_args()
     H.db = DB(a.db)
+    threading.Thread(target=daily_loop, args=(H.db,), daemon=True).start()
     print("Ishlayapti: http://localhost:%d/  (ofitsiant: /ofitsiant, oshxona: /oshxona, egasi: /admin)" % a.port)
     try:
         ThreadingHTTPServer(("0.0.0.0", a.port), H).serve_forever()

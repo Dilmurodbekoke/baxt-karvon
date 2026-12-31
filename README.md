@@ -29,8 +29,18 @@ QR menyu + ofitsiant + oshxona + egasi paneli. Hamma telefonlar bitta serverga u
 - **Zal:** band stolni bosib, uni boshqa ofitsiantga biriktirish.
 - **Menyu:** bo'lim va taom qo'shish, nom, narx, tavsif, rasm (masalan shashlik rasmi), "tugadi" tugmasi.
 
+## Qo'shimcha imkoniyatlar (v7)
+- **Bron:** mehmon saytdagi "📅 Stol band qilish" tugmasi bilan ism, telefon, sana, vaqt va necha kishi ekanini yozib bron qiladi. Egasi "Bronlar" jildida tasdiqlaydi, stol biriktiradi, "Keldi/Kelmadi/Bekor" qiladi. Telefon orqali kelgan bronni "+ Bron qo'shish" bilan yozadi. Ofitsiantlar bugungi bronlarni o'z panelining tepasida ko'radi.
+- **Ombor:** har mahsulot (go'sht, guruch, un, ichimlik...) qoldig'i, eng kam miqdori va narxi. Har mahsulotga "qaysi taomga qancha ketadi" yoziladi, chek yopilganda o'zi ayiriladi. "+ Kirim", "− Chiqim", "Sanash" tugmalari. Kam qolsa bosh sahifada va Telegram'da ogohlantirish.
+- **Xarajat va sof foyda:** ijara, ish haqi, gaz, mahsulot va boshqa xarajatlar yoziladi. Tushum − xarajat = sof foyda, kunlar bo'yicha jadval.
+- **Doimiy mijozlar (bonus):** ofitsiant stolni yopayotganda mijoz telefonini yozadi, har to'lovdan sozlamadagi foizcha ball yig'iladi (1 ball = 1 so'm). Keyingi safar ball bilan to'lash mumkin. Mehmon o'z balini saytda "🎁 Bonuslarim" orqali ko'radi.
+- **Smena va choychaqa:** ofitsiant va oshpaz "Smenani boshlash/tugatish" tugmasini bosadi. Choychaqa stolni yopishda yoziladi. Egasi kim necha soat ishlaganini, savdosini va choychaqasini ko'radi.
+- **Mehmon fikrlari:** mehmon stol QR'i orqali ovqat va xizmatga 1-5 yulduz va fikr qoldiradi. Egasi o'rtacha bahoni va ofitsiantlar bo'yicha bahoni ko'radi. Past baho Telegram'ga keladi.
+- **Telegram kunlik hisobot:** Sozlamalarda @BotFather orqali ochilgan bot tokeni va Chat ID yoziladi, "Har kuni kunlik hisobot" yoqiladi va vaqti tanlanadi (masalan 23:30). Hisobotda tushum, cheklar, xarajat, sof foyda, choychaqa, eng ko'p sotilgan taomlar, eng yaxshi ofitsiant, baholar va kam qolgan mahsulotlar bo'ladi. Bot tokeni hech kimga ko'rsatilmaydi.
+Bonus, bron va baholashni Sozlamalarda o'chirib qo'yish mumkin.
+
 ## Hisob-kitob qoidasi
-Taomlar yig'indisi − chegirma (%) + xizmat haqi (% chegirmadan keyingi summadan). Mehmon yuborgan, ofitsiant hali tasdiqlamagan taom hisobga kirmaydi. Tayyorlanayotgan taomni faqat egasi bekor qila oladi.
+Taomlar yig'indisi − chegirma (%) + xizmat haqi (% chegirmadan keyingi summadan) − ishlatilgan bonus ball. Mehmon yuborgan, ofitsiant hali tasdiqlamagan taom hisobga kirmaydi. Tayyorlanayotgan taomni faqat egasi bekor qila oladi.
 
 ## Ishga tushirish (server)
 Faqat Python 3.8+ kerak, hech narsa o'rnatilmaydi:
