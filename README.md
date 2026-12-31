@@ -3,10 +3,15 @@
 QR menyu + ofitsiant + oshxona + egasi paneli. Hamma telefonlar bitta serverga ulanadi va hisob-kitob o'zi yuradi.
 
 ## Kim nima qiladi
-- **Mehmon** faqat o'z stolidagi QR kodni skanerlab kiradi (har stolning o'z maxfiy kodi bor: `/?t=...`; oddiy manzil bilan menyu emas, "QR kodni skanerlang" oynasi ochiladi): menyu 4 tilda (o'zbekcha, ўзбекча, русский, English), taom tanlab buyurtma beradi, ofitsiantni chaqiradi, hisob so'raydi (naqd/karta/Click/Payme), o'z chekini va taomlar holatini ko'radi.
+- **Mehmon:** saytni oddiy ochgan odam menyu, rasm va narxlarni ko'radi (faqat tomosha). Buyurtma, ofitsiant chaqirish va hisob so'rash faqat stoldagi QR kod bilan ochiladi (har stolning o'z maxfiy kodi: `/?t=...`), aks holda "stoldagi QR kodni skanerlang" oynasi chiqadi. Menyu 4 tilda (o'zbekcha, ўзбекча, русский, English), taom tanlab buyurtma beradi, ofitsiantni chaqiradi, hisob so'raydi (naqd/karta/Click/Payme), o'z chekini va taomlar holatini ko'radi.
 - **Ofitsiant** (`/ofitsiant`, o'z logini va paroli bilan): faqat o'z stollari va hali hech kimga biriktirilmagan stollar bilan ishlaydi. Boshqa ofitsiant stoli "Band · ism" bo'lib ko'rinadi, ochib bo'lmaydi. mehmon buyurtmasini tasdiqlaydi, o'zi taom qo'shadi, tayyor taomni "Keltirildi" qiladi, chegirma, stolni ko'chirish, chek chop etish, to'lov turi va qaytimni hisoblab stolni yopadi. Yangi buyurtma, chaqiruv va tayyor taomda ovoz chiqadi.
 - **Oshpaz** (`/oshxona`, o'z logini va paroli bilan): faqat o'z bo'limi taomlarini ko'radi (masalan, mangalchi faqat shashliklarni), narx va pul ko'rinmaydi. "Boshlash" → "Tayyor". 10 va 20 daqiqadan oshgan buyurtma rangi o'zgaradi.
 - **Egasi** (`/admin`): kunlik/haftalik/oylik tushum, cheklar, o'rtacha chek, to'lov turlari, ofitsiantlar savdosi va xizmat haqi, eng ko'p sotilgan taomlar, soatlar bo'yicha grafik, bekor qilingan taomlar, CSV (Excel) yuklab olish; menyu, narx, "tugadi" tugmasi, rasm; stollar va QR kodlarni chop etish (QR kod yo'qolsa yoki kimdir rasmga olib ketsa, bitta stol yoki hamma stollar kodini yangilash: eski kod ishlamay qoladi); ishchilar; xizmat haqi foizi, chegirma chegarasi, Telegram xabarlari.
+
+## Tillar
+- Hamma (mehmon, ofitsiant, oshpaz, egasi) o'z telefonida tilni tanlaydi: O'zb, Ўзб, Рус, Eng. Birinchi ochilganda o'zbekcha, tanlangan til shu telefonda eslab qolinadi.
+- Ishchilar paneli tarjimasi `tr.js` faylida (o'zbekcha → ruscha, inglizcha). Kirillcha o'zi yoziladi.
+- QR kartochkada QR ostida katta "3-STOL" yozuvi va "Стол 3 · Table 3".
 
 ## Ko'rinish
 - **Mehmon menyusi:** tepada katta fon rasmi, logotip, ochiq/yopiq holati, Wi‑Fi (bosilsa nusxalanadi), telefon, stol raqami. Bo'limlar rasmli tugmalar bilan, "Eng mashhurlari" qatori, har taom rasmli kartochkada. Taom bosilsa katta rasm va tavsif bilan ochiladi. Tillar: o'zbekcha (asosiy), o'zbekcha kirill, ruscha, inglizcha. Kirillcha menyu o'zbekcha matndan o'zi yoziladi, ruscha va inglizcha nomlarni egasi taom oynasida kiritadi. Tepada "1 Taomni tanlang › 2 Savatni oching › 3 Buyurtma bering" ko'rsatmasi.

@@ -226,7 +226,7 @@ body.hasdemo{padding-top:38px}body.hasdemo .s-top,body.hasdemo .g-nav{top:38px}
 .gx-act button{display:flex;align-items:center;justify-content:center;gap:8px;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:13px 10px;font-weight:800;font-size:14px;color:var(--ink);box-shadow:0 4px 14px var(--shadow)}
 .gx-bill{margin-top:10px}
 .gx-bill #gb{width:100%;display:flex;align-items:center;gap:10px;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:12px 14px;text-align:left;color:var(--ink)}
-.gx-note{margin-top:12px;background:var(--card2);border:1px dashed var(--line);border-radius:14px;padding:12px;font-size:13.5px;color:var(--mut);text-align:center}
+.gx-note{display:block;width:100%;line-height:1.45;cursor:pointer;margin-top:12px;background:var(--card2);border:1px dashed var(--line);border-radius:14px;padding:12px;font-size:13.5px;color:var(--mut);text-align:center}
 .gx-search{margin-top:14px;position:relative}
 .gx-search input{padding:14px 14px 14px 44px;border-radius:16px;background:var(--card);border:1px solid var(--line)}
 .gx-search svg{position:absolute;left:14px;top:50%;transform:translateY(-50%);width:20px;height:20px;stroke:var(--mut)}
@@ -317,6 +317,19 @@ body.hasdemo{padding-top:38px}body.hasdemo .s-top,body.hasdemo .g-nav{top:38px}
 .gx-steps b{display:inline-grid;place-items:center;width:20px;height:20px;border-radius:50%;background:var(--ac);color:#fff;font-size:12px}
 .gx-steps i{font-style:normal;opacity:.5}
 .gx-steps.done1{display:none}
+
+.gx-act.locked button{opacity:.75}
+.gx-add.lock{background:var(--soft)!important;color:var(--mut)!important}
+.qinfo{text-align:center;padding:4px 6px 6px}
+.qinfo svg{color:var(--ac);margin-bottom:6px}
+.qinfo h2{font:700 21px Lora,serif;margin:0 0 8px;color:var(--ink)}
+.qinfo p{margin:0;color:var(--mut);line-height:1.5}
+.qcard .qnum{font:800 34px/1.1 Manrope,system-ui,sans-serif;color:#1a0f0b;margin-top:4px;letter-spacing:.5px}
+.qcard .qsub{font-size:12px;color:#7d6a5e;margin-bottom:4px}
+.tlang{height:36px;border-radius:11px;border:1px solid rgba(255,255,255,.25);background:rgba(255,255,255,.12);color:#fff;font-weight:800;font-size:12.5px;padding:0 2px;width:62px;flex:none}
+.tlang option{color:#1a0f0b}
+.login .lrow{display:flex;justify-content:flex-end;margin:-4px 0 6px}
+.login .lrow select{height:36px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);font-weight:700;padding:0 8px}
 </style>
 </head>
 <body>
@@ -324,6 +337,7 @@ body.hasdemo{padding-top:38px}body.hasdemo .s-top,body.hasdemo .g-nav{top:38px}
 <div id="receipt"></div>
 <div id="printQR"></div>
 <script src="qrcode.js"></script>
+<script src="tr.js"></script>
 <script src="demo.js"></script>
 <script src="app.js"></script>
 </body>
